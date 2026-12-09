@@ -3,7 +3,9 @@ package com.teyvat.team;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.app.PendingIntent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
@@ -21,8 +23,10 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.List;
@@ -149,9 +153,7 @@ public class UpdaterPlugin extends Plugin {
             call.resolve(ret);
 
             if (granted) {
-                final File apk = out;
-                final Context installCtx = ctx;
-                main.post(() -> installApk(installCtx, apk));
+                installApk(ctx, out);
             }
         });
     }
@@ -257,7 +259,64 @@ public class UpdaterPlugin extends Plugin {
         }
     }
 
+    /**
+     * 首选 PackageInstaller 会话安装：APK 由我们自己的进程写进安装会话，
+     * 不经过 FileProvider，因此不会有 MIUI 那个 "provider not exported" 的权限问题。
+     * 失败时退回 ACTION_VIEW + FileProvider 的老路子。
+     */
     private void installApk(Context ctx, File apk) {
+        try {
+            installViaSession(ctx, apk);
+            return;
+        } catch (Exception e) {
+            // 换下一条路
+        }
+        installWithIntent(ctx, apk);
+    }
+
+    private void installViaSession(Context ctx, File apk) throws Exception {
+        PackageInstaller installer = ctx.getPackageManager().getPackageInstaller();
+        PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
+                PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+        params.setAppPackageName(ctx.getPackageName());
+        int sessionId = installer.createSession(params);
+        PackageInstaller.Session session = null;
+        try {
+            session = installer.openSession(sessionId);
+            try (InputStream in = new FileInputStream(apk);
+                    OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
+                byte[] buf = new byte[64 * 1024];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                }
+                session.fsync(out);
+            }
+            Intent result = new Intent(ctx, InstallResultReceiver.class);
+            result.setAction("com.teyvat.team.INSTALL_RESULT");
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                flags |= PendingIntent.FLAG_IMMUTABLE;
+            }
+            PendingIntent pending = PendingIntent.getBroadcast(ctx, sessionId, result, flags);
+            session.commit(pending.getIntentSender());
+        } catch (Exception e) {
+            try {
+                installer.abandonSession(sessionId);
+            } catch (Exception ignored) {
+            }
+            throw e;
+        } finally {
+            if (session != null) {
+                try {
+                    session.close();
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private void installWithIntent(Context ctx, File apk) {
         try {
             Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + AUTHORITY_SUFFIX, apk);
             Intent intent = new Intent(Intent.ACTION_VIEW);

@@ -34,7 +34,16 @@
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
 
-        <!-- 自更新：把下载好的 APK 交给系统安装器 -->
+        <!-- 自更新：接收 PackageInstaller 的安装结果 -->
+        <receiver
+            android:name=".InstallResultReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.teyvat.team.INSTALL_RESULT" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 自更新：兜底方案，把下载好的 APK 用 FileProvider 交给系统安装器 -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updater.fileprovider"
