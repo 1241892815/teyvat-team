@@ -1,8 +1,11 @@
 package com.teyvat.team;
 
+import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
@@ -22,6 +25,7 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -176,6 +180,27 @@ public class UpdaterPlugin extends Plugin {
             intent.setDataAndType(uri, "application/vnd.android.package-archive");
             intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            // 部分 ROM（尤其 MIUI）的安装器会在另一个进程里读这个文件，
+            // 只靠 intent 上的一次性授权会被拒（Permission Denial: ... not exported），
+            // 所以显式给所有能处理该 intent 的包授权，并带上 ClipData。
+            intent.setClipData(ClipData.newRawUri("", uri));
+            PackageManager pm = ctx.getPackageManager();
+            List<ResolveInfo> handlers = pm.queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY);
+            for (ResolveInfo info : handlers) {
+                try {
+                    ctx.grantUriPermission(info.activityInfo.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+            }
+            for (String pkg : new String[] {
+                    "com.miui.packageinstaller",
+                    "com.android.packageinstaller",
+                    "com.google.android.packageinstaller" }) {
+                try {
+                    ctx.grantUriPermission(pkg, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                } catch (Exception ignored) {
+                }
+            }
             ctx.startActivity(intent);
         } catch (Exception e) {
             openUnknownSourcesSettings(ctx);
