@@ -64,6 +64,23 @@ for (const [key, value] of Object.entries(zh.characters)) {
   if (value?.id) characterIds[String(value.id)] = norm(key)
 }
 
+// 技能图标与命之座图标（文件名直接拼 enka.network/ui/<name>.png）
+const characterIcons = {}
+for (const key of Object.keys(zh.characters)) {
+  const normKey = norm(key)
+  const talent = raw.image.talents?.[key] ?? raw.image.talents?.[normKey]
+  const cons = raw.image.constellations?.[key] ?? raw.image.constellations?.[normKey]
+  if (!talent && !cons) continue
+  characterIcons[normKey] = {
+    talents: {
+      auto: talent?.filename_combat1 ?? '',
+      skill: talent?.filename_combat2 ?? '',
+      burst: talent?.filename_combat3 ?? '',
+    },
+    constellations: cons ? [1, 2, 3, 4, 5, 6].map((i) => cons[`filename_c${i}`] ?? '') : [],
+  }
+}
+
 const weaponIcons = {}
 for (const [key, img] of Object.entries(raw.image.weapons)) {
   if (img.filename_icon) weaponIcons[norm(key)] = img.filename_icon
@@ -80,7 +97,7 @@ for (const [key, value] of Object.entries(zh.artifacts)) {
 
 fs.writeFileSync(
   OUT,
-  JSON.stringify({ characters, weapons, curves, characterIds, weaponIcons, artifactIcons }),
+  JSON.stringify({ characters, weapons, curves, characterIds, characterIcons, weaponIcons, artifactIcons }),
 )
 console.log(
   'characters', Object.keys(characters).length,
@@ -88,5 +105,6 @@ console.log(
   'curves', Object.keys(curves.characters).length + '/' + Object.keys(curves.weapons).length,
   'weaponIcons', Object.keys(weaponIcons).length,
   'artifactIcons', Object.keys(artifactIcons).length,
+  'characterIcons', Object.keys(characterIcons).length,
   'bytes', fs.statSync(OUT).size,
 )

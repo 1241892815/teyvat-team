@@ -32,7 +32,15 @@ import {
   type ImportedArtifact,
   type ImportedWeapon,
 } from '../lib/importer'
-import { characterKeyById, computePanel, mainStatValue, relicIcon, weaponIcon } from '../lib/panel'
+import {
+  characterKeyById,
+  computePanel,
+  constellationIcons,
+  mainStatValue,
+  relicIcon,
+  talentIcons,
+  weaponIcon,
+} from '../lib/panel'
 import { createQrLogin, hasStoken, pollQrLogin } from '../lib/qrlogin'
 import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
@@ -703,7 +711,21 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
       {!loading && avatars.length === 0 && !error && <div className="empty">还没有数据，点右上角刷新试试</div>}
 
       {selected && (
-        <MyCharSheet detail={selected} onClose={() => setSelected(null)} avatarSrc={avatarUrl(selected)} />
+        <MyCharSheet
+          detail={selected}
+          onClose={() => setSelected(null)}
+          avatarSrc={avatarUrl(selected)}
+          others={avatars
+            .filter((a) => a.id !== selected.id)
+            .slice(0, 16)
+            .map((a) => ({ id: a.id, icon: avatarUrl(a), level: a.level }))}
+          onPick={(id) => {
+            const d = details[id]
+            const local = localOf(id)
+            if (!d) return
+            setSelected({ ...d, name: local?.name || d.name, splash: local?.splash })
+          }}
+        />
       )}
       <div className="tail-space" />
     </div>
@@ -713,10 +735,15 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
 function MyCharSheet({
   detail,
   avatarSrc,
+  others,
+  onPick,
   onClose,
 }: {
   detail: CharacterDetail
   avatarSrc: string
+  /** 同账号其他角色（顶部头像条） */
+  others: { id: number; icon: string; level: number }[]
+  onPick: (id: number) => void
   onClose: () => void
 }) {
   const pieces = [...(detail.reliquaries ?? [])].sort((a, b) => a.pos - b.pos)
@@ -757,7 +784,10 @@ function MyCharSheet({
     5: 'circlet',
   }
   const splash = detail.splash ? `https://enka.network/ui/${detail.splash}.png` : ''
-  const talentValues = ['0', '1', '2'].map((k) => detail.skillLevelMap?.[k]).filter((v): v is number => !!v)
+  const talentValues = ['0', '1', '2'].map((k) => detail.skillLevelMap?.[k])
+  const talentIconMap = talentIcons(charKey)
+  const consIcons = constellationIcons(charKey)
+  const consCount = detail.actived_constellation_num ?? 0
   const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI']
   const setCounts = new Map<string, number>()
   for (const p of pieces) {
@@ -770,46 +800,72 @@ function MyCharSheet({
       : 0
   const overallGrade = avgCv >= 45 ? 'SS' : avgCv >= 35 ? 'S' : avgCv >= 25 ? 'A' : avgCv >= 15 ? 'B' : 'C'
   const overallTone = avgCv >= 35 ? 'great' : avgCv >= 25 ? 'good' : 'mid'
-  const statRows: [string, string][] = [
-    ...(talentValues.length > 0 ? ([['技能', talentValues.join(' / ')]] as [string, string][]) : []),
-    ...panelRows,
-  ]
+
 
   return (
     <div className="sheet-mask" onClick={onClose}>
       <div className="detail my-sheet v2" onClick={(e) => e.stopPropagation()}>
-        <div className="hero">
-          {splash ? <img className="hero-art" src={splash} alt="" /> : avatarSrc ? <img className="hero-art icon" src={avatarSrc} alt="" /> : null}
-          <div className="hero-fade" />
-          <div className="hero-text">
+        <div className="avatar-strip">
+          {others.map((o) => (
+            <button key={o.id} className="strip-item" onClick={() => onPick(o.id)}>
+              <img src={o.icon} alt="" />
+              <em>{o.level}</em>
+            </button>
+          ))}
+        </div>
+
+        <div className="sheet-head2">
+          <div className="head-text">
             <h2>{detail.name}</h2>
             <div className="hero-meta">
               <span className="hero-lv">Lv.{detail.level ?? '?'}</span>
               {typeof detail.actived_constellation_num === 'number' && (
                 <span>命座 {detail.actived_constellation_num}</span>
               )}
-              {typeof detail.fetter === 'number' && detail.fetter > 0 && (
-                <span>好感 {detail.fetter}</span>
-              )}
             </div>
           </div>
-          <button className="detail-close" onClick={onClose} aria-label="关闭">
+          <button className="detail-close inline" onClick={onClose} aria-label="关闭">
             ×
           </button>
         </div>
 
-        <div className="my-sheet-body">
-          {statRows.length > 0 && (
-            <div className="stat-panel">
-              {statRows.map(([label, value], i) => (
-                <div className={`stat-line${i === 0 && talentValues.length > 0 ? ' first' : ''}`} key={label}>
+        <div className="hero2">
+          <div className="hero-left">
+            {splash || avatarSrc ? (
+              <img className="hero-splash" src={splash || avatarSrc} alt="" />
+            ) : null}
+            <div className="cons-row">
+              {consIcons.length > 0
+                ? consIcons.map((url, i) => (
+                    <span className={`cons-cell${i < consCount ? ' on' : ''}`} key={url || i}>
+                      <img src={url} alt="" />
+                      {i >= consCount && <b className="lock">🔒</b>}
+                    </span>
+                  ))
+                : null}
+            </div>
+          </div>
+          <div className="hero-right">
+            <div className="skill-row">
+              {(['auto', 'skill', 'burst'] as const).map((k, i) => (
+                <div className="skill-cell" key={k}>
+                  {talentIconMap?.[k] ? <img src={talentIconMap[k]} alt="" /> : <i className="skill-ph" />}
+                  <b>{talentValues[i] ?? '—'}</b>
+                </div>
+              ))}
+            </div>
+            <div className="stat-list">
+              {panelRows.map(([label, value]) => (
+                <div className="stat-line" key={label}>
                   <span>{label}</span>
                   <b>{value}</b>
                 </div>
               ))}
             </div>
-          )}
+          </div>
+        </div>
 
+        <div className="my-sheet-body">
           {detail.weapon && (
             <div className="weapon-card">
               {weaponIcon(detail.weapon.key) && (

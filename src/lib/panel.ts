@@ -17,8 +17,13 @@ interface StatEntry {
   specialized: string
   promotion: Promotion[]
 }
+interface CharacterIcons {
+  talents: { auto: string; skill: string; burst: string }
+  constellations: string[]
+}
 interface StatsData {
   characterIds: Record<string, string>
+  characterIcons: Record<string, CharacterIcons>
   characters: Record<string, StatEntry>
   weapons: Record<string, StatEntry>
   curves: { characters: Record<string, Record<string, number>>; weapons: Record<string, Record<string, number>> }
@@ -182,6 +187,28 @@ export function addStat(acc: Acc, key: string, value: number): void {
 
 export function characterKeyById(id: number | string): string | undefined {
   return DATA.characterIds?.[String(id)]
+}
+
+const uiUrl = (name: string) => (name ? `https://enka.network/ui/${name}.png` : '')
+
+/** 普攻/战技/爆发的图标 */
+export function talentIcons(charKey: string | undefined): { auto: string; skill: string; burst: string } | null {
+  if (!charKey) return null
+  const icons = DATA.characterIcons?.[norm(charKey)]
+  if (!icons) return null
+  return {
+    auto: uiUrl(icons.talents.auto),
+    skill: uiUrl(icons.talents.skill),
+    burst: uiUrl(icons.talents.burst),
+  }
+}
+
+/** 六个命之座的图标 */
+export function constellationIcons(charKey: string | undefined): string[] {
+  if (!charKey) return []
+  const icons = DATA.characterIcons?.[norm(charKey)]
+  if (!icons) return []
+  return icons.constellations.map(uiUrl)
 }
 
 export function weaponIcon(key: string | undefined): string {
