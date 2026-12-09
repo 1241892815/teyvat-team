@@ -134,7 +134,7 @@ export default function App() {
       <header className="app-header">
         <div className="brand">
           <span className="brand-mark" />
-          <h1>提瓦特配队</h1>
+          <h1>提瓦特小助手</h1>
         </div>
         <span className="ver">v{VERSION}</span>
       </header>

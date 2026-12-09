@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.teyvat.team',
-  appName: '提瓦特配队',
+  appName: '提瓦特小助手',
   webDir: 'dist',
   android: {
     backgroundColor: '#101219',

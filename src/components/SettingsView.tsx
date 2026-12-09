@@ -177,7 +177,7 @@ export function SettingsView({
       <section className="group about">
         <h3>关于</h3>
         <p>
-          提瓦特配队 · 角色图鉴与配队工具。角色头像与立绘来自 Enka.Network 的公开资源，仅供个人查看使用；《原神》及其角色美术版权归
+          提瓦特小助手 · 角色图鉴与配队工具。角色头像与立绘来自 Enka.Network 的公开资源，仅供个人查看使用；《原神》及其角色美术版权归
           HoYoverse 所有，本项目与其无关。
         </p>
         <p className="dim">构建版本 v{version}</p>
