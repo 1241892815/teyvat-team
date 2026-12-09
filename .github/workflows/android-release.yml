@@ -1,0 +1,96 @@
+name: Build Android APK
+
+# 打 tag（v0.1.0）时自动出包并发 Release；也可以在 Actions 页面手动运行
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 构建网页资源
+        run: pnpm build
+
+      - name: 同步到 Android 工程
+        run: pnpm exec cap sync android
+
+      - name: 计算版本号
+        id: ver
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          CODE=$(node -p "const m=require('./package.json').version.split('.'); Number(m[0])*10000+Number(m[1])*100+Number(m[2])")
+          echo "name=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "code=$CODE" >> "$GITHUB_OUTPUT"
+          echo "构建版本 $VERSION ($CODE)"
+
+      # 想用自己的签名时，在仓库 Secrets 里加 KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_ALIAS；
+      # 没配置就用仓库里自带的那份，保证每次发布签名一致，应用内更新才能覆盖安装。
+      - name: 覆盖签名（可选）
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "${KEYSTORE_BASE64}" ]; then
+            echo "使用 Secrets 中的签名"
+            mkdir -p android/keystore
+            printf '%s' "${KEYSTORE_BASE64}" | base64 -d > android/keystore/ci-release.p12
+            printf 'storeFile=../keystore/ci-release.p12\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\nstoreType=PKCS12\n' \
+              "${KEYSTORE_PASSWORD}" "${KEY_ALIAS:-teyvat}" "${KEYSTORE_PASSWORD}" > android/keystore.properties
+          else
+            echo "使用仓库自带的 keystore"
+          fi
+
+      - name: 构建 APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon \
+            -PversionName="${{ steps.ver.outputs.name }}" \
+            -PversionCode="${{ steps.ver.outputs.code }}"
+
+      - name: 整理产物
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk \
+             "out/teyvat-team-v${{ steps.ver.outputs.name }}.apk"
+          ls -la out
+
+      - name: 上传工作流产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: teyvat-team-apk
+          path: out/*.apk
+
+      - name: 发布 Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
+          generate_release_notes: true

@@ -1,0 +1,18 @@
+node_modules/
+dist/
+.tmp/
+*.log
+.DS_Store
+
+# Android 构建产物
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/release/
+android/capacitor-cordova-android-plugins/build/
+*.apk
+*.aab
+
+# 签名文件：本仓库刻意保留了 android/keystore 与 android/keystore.properties，
+# 这样 CI 能直接产出可覆盖安装的 APK（详见 README 的「签名」说明）。
