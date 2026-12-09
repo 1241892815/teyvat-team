@@ -82,7 +82,10 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         if (b.mode === 'uid') {
           const { characters } = await fetchEnka(b.uid)
           const map: Record<number, CharacterDetail> = {}
-          for (const c of characters) map[c.id] = c
+          for (const c of characters) {
+            // Enka 不带中文名，用图鉴里的名字补齐
+            map[c.id] = { ...c, name: byId.get(c.id)?.name ?? `#${c.id}` }
+          }
           setAvatars(
             characters.map((c) => ({
               id: c.id,
@@ -538,7 +541,7 @@ function MyCharSheet({
                 <b>{detail.weapon.name}</b>
                 <span>Lv.{detail.weapon.level}</span>
                 {detail.weapon.affixLevel ? <span>精炼 {detail.weapon.affixLevel}</span> : null}
-                <span className="star">{'★'.repeat(detail.weapon.rarity ?? 0)}</span>
+                <span className="star">{'★'.repeat(Math.max(0, Math.min(5, detail.weapon.rarity ?? 0)))}</span>
               </div>
             </section>
           )}

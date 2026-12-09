@@ -84,9 +84,25 @@ const PERCENT_PROPS = new Set([
   'FIGHT_PROP_ROCK_ADD_HURT',
 ])
 
+/** Enka 返回的主词条是数字 id（14001 等），这里补一张常见映射 */
+const MAIN_PROP_NUM: Record<string, string> = {
+  '14001': '生命值',
+  '14002': '生命值%',
+  '14003': '攻击力',
+  '14004': '攻击力%',
+  '14005': '防御力',
+  '14006': '防御力%',
+  '14007': '元素充能',
+  '14008': '元素精通',
+  '14009': '暴击率',
+  '14010': '暴击伤害',
+  '14011': '治疗加成',
+  '14012': '物理伤害',
+}
+
 export function propName(id?: string): string {
   if (!id) return '—'
-  return PROP_NAMES[id] ?? id.replace('FIGHT_PROP_', '')
+  return PROP_NAMES[id] ?? MAIN_PROP_NUM[id] ?? id.replace('FIGHT_PROP_', '')
 }
 
 export function formatProp(id: string | undefined, value: number): string {
