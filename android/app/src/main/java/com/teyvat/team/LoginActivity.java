@@ -26,7 +26,10 @@ import java.util.Map;
  */
 public class LoginActivity extends Activity {
 
-    private static final String LOGIN_URL = "https://www.miyoushe.com/ys/";
+    /** 米哈游通行证：登录后会给 cookie_token + account_id（原神战绩接口认这对） */
+    private static final String LOGIN_URL = "https://user.mihoyo.com/";
+    /** 米游社社区：登录后给 ltoken_v2 / ltuid_v2 */
+    private static final String LOGIN_URL_BBS = "https://www.miyoushe.com/ys/";
     private static final String DESKTOP_UA =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
@@ -55,6 +58,15 @@ public class LoginActivity extends Activity {
         reload.setText("刷新");
         reload.setOnClickListener(v -> web.reload());
         bar.addView(reload);
+
+        final boolean[] onBbs = {false};
+        Button swap = new Button(this);
+        swap.setText("换页面");
+        swap.setOnClickListener(v -> {
+            onBbs[0] = !onBbs[0];
+            web.loadUrl(onBbs[0] ? LOGIN_URL_BBS : LOGIN_URL);
+        });
+        bar.addView(swap);
 
         Button done = new Button(this);
         done.setText("已完成登录");
@@ -114,6 +126,7 @@ public class LoginActivity extends Activity {
 
         boolean hasToken = pairs.containsKey("ltoken_v2")
                 || pairs.containsKey("ltoken")
+                || pairs.containsKey("cookie_token")
                 || pairs.containsKey("cookie_token_v2")
                 || pairs.containsKey("stoken");
         if (!hasToken) {
