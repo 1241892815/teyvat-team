@@ -24,6 +24,8 @@ import {
 } from '../lib/hoyolab'
 import type { Character } from '../lib/types'
 import { fetchEnka } from '../lib/enka'
+import { createQrLogin, pollQrLogin } from '../lib/qrlogin'
+import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
 
 const STAT_IDS: Record<string, string> = {
@@ -51,6 +53,9 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   const [binding, setBinding] = useState<AccountBinding | null>(() => loadAccount())
   const [cookieInput, setCookieInput] = useState('')
   const [uidInput, setUidInput] = useState('')
+  const [qrImage, setQrImage] = useState('')
+  const [qrState, setQrState] = useState('')
+  const qrTimer = useRef(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [avatars, setAvatars] = useState<AvatarSummary[]>([])
@@ -209,6 +214,46 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
     }
   }
 
+  const stopQr = () => {
+    window.clearInterval(qrTimer.current)
+    qrTimer.current = 0
+  }
+
+  const startQr = async () => {
+    setError('')
+    setQrState('正在申请二维码…')
+    setQrImage('')
+    try {
+      const session = await createQrLogin()
+      const dataUrl = await QRCode.toDataURL(session.url, { width: 280, margin: 1 })
+      setQrImage(dataUrl)
+      setQrState('用米游社 App 扫这个码（可以先截图，再用 App 的 扫一扫 → 相册 选这张图）')
+      stopQr()
+      qrTimer.current = window.setInterval(async () => {
+        try {
+          const r = await pollQrLogin(session)
+          if (r.status === 'scanned') setQrState('已扫码，请在手机 App 里点「确认登录」')
+          if (r.status === 'confirmed' && r.cookie) {
+            stopQr()
+            setQrImage('')
+            setQrState('登录成功，正在读取角色…')
+            await bindWithCookie(r.cookie)
+          }
+        } catch (e) {
+          stopQr()
+          setQrImage('')
+          setError((e as Error).message)
+        }
+      }, 2500)
+    } catch (e) {
+      setQrImage('')
+      setQrState('')
+      setError((e as Error).message)
+    }
+  }
+
+  useEffect(() => () => stopQr(), [])
+
   const loginInApp = async () => {
     setError('')
     try {
@@ -257,8 +302,17 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
 
           <details className="manual">
             <summary>用米游社账号登录（备用，接口限制较多）</summary>
+            <button className="btn wide" onClick={() => void startQr()} disabled={loading}>
+              扫码登录米游社（能读全部角色）
+            </button>
+            {qrImage && (
+              <div className="qr-box">
+                <img src={qrImage} alt="登录二维码" width={220} height={220} />
+                <p className="status">{qrState}</p>
+              </div>
+            )}
             <button className="btn wide" onClick={loginInApp} disabled={loading}>
-              {loading ? '读取中…' : '用米游社账号登录'}
+              {loading ? '读取中…' : '用米游社网页登录'}
             </button>
             <ol className="bind-steps">
               <li>电脑浏览器打开 miyoushe.com 并登录</li>

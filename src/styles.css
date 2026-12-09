@@ -1186,6 +1186,29 @@ button {
   color: var(--danger);
 }
 
+.qr-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1a1d29;
+}
+
+.qr-box img {
+  display: block;
+  border-radius: 8px;
+}
+
+.qr-box .status {
+  color: #4a5060;
+  text-align: center;
+  margin: 0;
+}
+
 .manual {
   margin-top: 14px;
   border-top: 1px solid var(--line);
