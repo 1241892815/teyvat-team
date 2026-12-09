@@ -512,6 +512,8 @@ export interface CharacterDetail extends AvatarSummary {
   name: string
   /** 突破等级（GOOD 的 ascension，0~6） */
   ascension?: number
+  /** 立绘资源名（UI_Gacha_AvatarImg_xxx） */
+  splash?: string
   weapon?: Weapon
   reliquaries?: Reliquary[]
   skillLevelMap?: Record<string, number>
