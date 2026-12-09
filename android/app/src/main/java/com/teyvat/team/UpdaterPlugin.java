@@ -322,9 +322,11 @@ public class UpdaterPlugin extends Plugin {
             }
             Intent result = new Intent(ctx, InstallResultReceiver.class);
             result.setAction("com.teyvat.team.INSTALL_RESULT");
+            // commit() 要求状态接收方是「可变」的 PendingIntent，
+            // 系统要往里面塞安装结果，用 IMMUTABLE 会直接抛 IllegalArgumentException
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                flags |= PendingIntent.FLAG_IMMUTABLE;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                flags |= PendingIntent.FLAG_MUTABLE;
             }
             PendingIntent pending = PendingIntent.getBroadcast(ctx, sessionId, result, flags);
             session.commit(pending.getIntentSender());

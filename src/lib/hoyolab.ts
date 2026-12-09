@@ -99,7 +99,8 @@ async function request<T>(
     url,
     method: init.method ?? 'GET',
     headers,
-    data: init.body,
+    // 传字符串，保证发出去的字节和 DS 里算的完全一致
+    data: bodyText || undefined,
     responseType: 'json',
     connectTimeout: 15000,
     readTimeout: 20000,
@@ -178,6 +179,48 @@ async function probe(
   }
 }
 
+async function probePost(
+  label: string,
+  url: string,
+  cookie: string,
+  body: unknown,
+): Promise<ProbeResult> {
+  const bodyText = JSON.stringify(body)
+  try {
+    const res = await CapacitorHttp.request({
+      url,
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'x-rpc-app_version': APP_VERSION,
+        'x-rpc-client_type': CLIENT_TYPE,
+        'x-rpc-language': 'zh-cn',
+        'x-rpc-device_id': deviceId(),
+        'x-rpc-page': 'v1.9.0_#/ys',
+        Cookie: cookie,
+        DS: sign('', bodyText),
+      },
+      data: bodyText,
+      responseType: 'json',
+      connectTimeout: 15000,
+      readTimeout: 20000,
+    })
+    const data = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as {
+      retcode?: number
+      message?: string
+    }
+    return {
+      label,
+      status: res.status,
+      retcode: typeof data?.retcode === 'number' ? data.retcode : null,
+      message: String(data?.message ?? ''),
+    }
+  } catch (e) {
+    return { label, status: 0, retcode: null, message: (e as Error).message }
+  }
+}
+
 /** 依次打几个接口，把 retcode 列出来，方便定位是哪一层出的问题 */
 export async function diagnose(cookie: string, uid: string, server: string): Promise<ProbeResult[]> {
   const list: ProbeResult[] = []
@@ -204,6 +247,13 @@ export async function diagnose(cookie: string, uid: string, server: string): Pro
   )
   list.push(
     await probe('深境螺旋 spiralAbyss', `${RECORD_HOST}/game_record/app/genshin/api/spiralAbyss?schedule_type=1&server=${server}&role_id=${uid}`, cookie),
+  )
+  list.push(
+    await probePost('角色详情 character', `${RECORD_HOST}/game_record/app/genshin/api/character`, cookie, {
+      character_ids: [10000002],
+      role_id: uid,
+      server,
+    }),
   )
   return list
 }

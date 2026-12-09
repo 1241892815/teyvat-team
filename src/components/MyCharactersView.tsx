@@ -70,18 +70,43 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
       setLoading(true)
       setError('')
       try {
-        const overview = await fetchOverview(b.cookie, b.uid, b.server)
-        const list = overview.avatars ?? []
-        setAvatars(list)
-        setActiveDays(overview.stats?.active_day_number ?? null)
+        let list: AvatarSummary[] = []
+        let merged: Record<number, CharacterDetail> = {}
+        let days: number | null = null
 
-        // 分段拉详情，避免一次请求太大
-        const merged: Record<number, CharacterDetail> = {}
-        for (let i = 0; i < list.length; i += 10) {
-          const chunk = list.slice(i, i + 10).map((a) => a.id)
-          const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, chunk)
-          for (const d of res) merged[d.id] = d
+        try {
+          const overview = await fetchOverview(b.cookie, b.uid, b.server)
+          list = overview.avatars ?? []
+          days = overview.stats?.active_day_number ?? null
+
+          // 分段拉详情，避免一次请求太大
+          for (let i = 0; i < list.length; i += 10) {
+            const chunk = list.slice(i, i + 10).map((a) => a.id)
+            const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, chunk)
+            for (const d of res) merged[d.id] = d
+          }
+        } catch (overviewError) {
+          // 战绩总览可能被服务端拒绝：直接用图鉴里的全部角色 id 反向查详情
+          const ids = roster.map((c) => Number(c.id)).filter((n) => Number.isFinite(n))
+          const found: CharacterDetail[] = []
+          for (let i = 0; i < ids.length; i += 30) {
+            const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, ids.slice(i, i + 30))
+            found.push(...res)
+          }
+          if (found.length === 0) throw overviewError
+          merged = Object.fromEntries(found.map((d) => [d.id, d]))
+          list = found.map((d) => ({
+            id: d.id,
+            level: d.level,
+            rarity: d.rarity,
+            actived_constellation_num: d.actived_constellation_num,
+            fetter: d.fetter,
+            image: (d as { image?: string }).image,
+          }))
         }
+
+        setAvatars(list)
+        setActiveDays(days)
         setDetails(merged)
         if (list.length === 0) {
           setError('这个账号没有可读取的角色数据：请先在游戏里把角色放进「角色展柜」')
@@ -95,7 +120,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         setLoading(false)
       }
     },
-    [onSyncOwned],
+    [onSyncOwned, roster],
   )
 
   useEffect(() => {
