@@ -184,6 +184,7 @@ async function probePost(
   url: string,
   cookie: string,
   body: unknown,
+  options: { rawObject?: boolean; appVersion?: string } = {},
 ): Promise<ProbeResult> {
   const bodyText = JSON.stringify(body)
   try {
@@ -193,7 +194,7 @@ async function probePost(
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        'x-rpc-app_version': APP_VERSION,
+        'x-rpc-app_version': options.appVersion ?? APP_VERSION,
         'x-rpc-client_type': CLIENT_TYPE,
         'x-rpc-language': 'zh-cn',
         'x-rpc-device_id': deviceId(),
@@ -201,7 +202,8 @@ async function probePost(
         Cookie: cookie,
         DS: sign('', bodyText),
       },
-      data: bodyText,
+      // 两种发送方式都试：有些 HTTP 实现会把字符串再序列化一次
+      data: options.rawObject ? body : bodyText,
       responseType: 'json',
       connectTimeout: 15000,
       readTimeout: 20000,
@@ -248,12 +250,19 @@ export async function diagnose(cookie: string, uid: string, server: string): Pro
   list.push(
     await probe('深境螺旋 spiralAbyss', `${RECORD_HOST}/game_record/app/genshin/api/spiralAbyss?schedule_type=1&server=${server}&role_id=${uid}`, cookie),
   )
+  const characterUrl = `${RECORD_HOST}/game_record/app/genshin/api/character`
+  const characterBody = { character_ids: [10000002], role_id: uid, server }
+  list.push(await probePost('角色详情 character', characterUrl, cookie, characterBody))
   list.push(
-    await probePost('角色详情 character', `${RECORD_HOST}/game_record/app/genshin/api/character`, cookie, {
-      character_ids: [10000002],
-      role_id: uid,
-      server,
+    await probePost('角色详情（body 传对象）', characterUrl, cookie, characterBody, { rawObject: true }),
+  )
+  list.push(
+    await probe('总览 v2.71.1', `${RECORD_HOST}/game_record/app/genshin/api/index?server=${server}&role_id=${uid}`, cookie, {
+      'x-rpc-app_version': '2.71.1',
     }),
+  )
+  list.push(
+    await probePost('角色详情 v2.71.1', characterUrl, cookie, characterBody, { appVersion: '2.71.1' }),
   )
   return list
 }
