@@ -7,6 +7,7 @@ import {
   fetchLatestRelease,
   formatSize,
   isNativeApp,
+  openInBrowser,
   openInstallSettings,
   type ReleaseInfo,
 } from '../lib/updater'
@@ -37,6 +38,7 @@ export function SettingsView({
   const [status, setStatus] = useState('')
   const [release, setRelease] = useState<ReleaseInfo | null>(null)
   const [progress, setProgress] = useState<number | null>(null)
+  const [failed, setFailed] = useState(false)
 
   const ownedCount = charCount - state.unowned.length
   const newer = release ? compareVersion(release.version, version) > 0 : false
@@ -66,9 +68,11 @@ export function SettingsView({
         return
       }
       setProgress(0)
+      setFailed(false)
       await downloadAndInstall(release.apkUrl, (p) => setProgress(p))
       setStatus('下载完成，请在系统弹窗里点「安装」')
     } catch (e) {
+      setFailed(true)
       setStatus(`更新失败：${(e as Error).message}`)
     } finally {
       setProgress(null)
@@ -128,6 +132,11 @@ export function SettingsView({
           <div className="progress">
             <i style={{ width: `${Math.max(2, progress)}%` }} />
           </div>
+        )}
+        {failed && release && (
+          <button className="btn wide" onClick={() => openInBrowser(release.apkUrl)}>
+            改用浏览器下载这一版
+          </button>
         )}
         {status && <p className="status">{status}</p>}
         {release && (

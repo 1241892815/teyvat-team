@@ -38,6 +38,9 @@ import java.util.concurrent.Executors;
 public class UpdaterPlugin extends Plugin {
 
     private static final String AUTHORITY_SUFFIX = ".updater.fileprovider";
+    private static final int MAX_ATTEMPTS = 3;
+    private static final int CONNECT_TIMEOUT = 30000;
+    private static final int READ_TIMEOUT = 60000;
 
     private final ExecutorService pool = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -70,6 +73,24 @@ public class UpdaterPlugin extends Plugin {
         call.resolve();
     }
 
+    /** 用系统浏览器打开链接（下载失败时的兜底） */
+    @PluginMethod
+    public void openUrl(PluginCall call) {
+        String url = call.getString("url");
+        if (url == null || url.isEmpty()) {
+            call.reject("缺少地址");
+            return;
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(intent);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("打开链接失败: " + e.getMessage());
+        }
+    }
+
     @PluginMethod
     public void downloadAndInstall(final PluginCall call) {
         final String url = call.getString("url");
@@ -87,74 +108,137 @@ public class UpdaterPlugin extends Plugin {
                 call.reject("无法创建缓存目录");
                 return;
             }
-            File out = new File(dir, fileName);
-            HttpURLConnection conn = null;
-            InputStream in = null;
-            FileOutputStream fos = null;
-            try {
-                conn = (HttpURLConnection) new URL(url).openConnection();
-                conn.setRequestProperty("User-Agent", "TeyvatTeam-Updater");
-                conn.setInstanceFollowRedirects(true);
-                conn.setConnectTimeout(20000);
-                conn.setReadTimeout(40000);
-                conn.connect();
-                int status = conn.getResponseCode();
-                if (status != HttpURLConnection.HTTP_OK) {
-                    throw new Exception("下载失败，HTTP " + status);
-                }
-                // getContentLengthLong 需要 API 24，这里用 int 版本以照顾 minSdk 23
-                long total = conn.getContentLength();
-                in = conn.getInputStream();
-                fos = new FileOutputStream(out);
-                byte[] buf = new byte[16 * 1024];
-                long done = 0;
-                int n;
-                long lastEmit = 0;
-                while ((n = in.read(buf)) != -1) {
-                    fos.write(buf, 0, n);
-                    done += n;
-                    long now = System.currentTimeMillis();
-                    if (now - lastEmit > 120) {
-                        lastEmit = now;
-                        JSObject p = new JSObject();
-                        p.put("downloaded", done);
-                        p.put("total", total);
-                        p.put("percent", total > 0 ? (int) (done * 100f / total) : -1);
-                        notifyListeners("progress", p);
+            final File out = new File(dir, fileName);
+            if (out.exists() && !out.delete()) {
+                call.reject("无法清理旧的安装包");
+                return;
+            }
+
+            String lastError = "未知错误";
+            for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+                try {
+                    downloadOnce(url, out);
+                    lastError = null;
+                    break;
+                } catch (Exception e) {
+                    lastError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                    // 断点续传：下一轮会带 Range 头接着下
+                    if (attempt < MAX_ATTEMPTS) {
+                        try {
+                            Thread.sleep(1500L * attempt);
+                        } catch (InterruptedException ignored) {
+                        }
                     }
                 }
-                fos.flush();
-                fos.close();
-                fos = null;
-                in.close();
-                in = null;
+            }
 
-                boolean granted = canInstallPackages(ctx);
-                JSObject ret = new JSObject();
-                ret.put("path", out.getAbsolutePath());
-                ret.put("needsPermission", !granted);
-                call.resolve(ret);
+            if (lastError != null) {
+                call.reject("下载失败（已重试 " + MAX_ATTEMPTS + " 次）：" + lastError);
+                return;
+            }
+            if (out.length() < 1024 * 100) {
+                call.reject("下载的安装包不完整（" + out.length() + " 字节）");
+                return;
+            }
 
-                if (granted) {
-                    final File apk = out;
-                    final Context installCtx = ctx;
-                    main.post(() -> installApk(installCtx, apk));
-                }
-            } catch (final Exception e) {
-                if (out.exists()) out.delete();
-                call.reject(e.getMessage() == null ? "下载失败" : e.getMessage());
-            } finally {
-                try {
-                    if (fos != null) fos.close();
-                } catch (Exception ignored) {
-                }
-                try {
-                    if (in != null) in.close();
-                } catch (Exception ignored) {
-                }
-                if (conn != null) conn.disconnect();
+            boolean granted = canInstallPackages(ctx);
+            JSObject ret = new JSObject();
+            ret.put("path", out.getAbsolutePath());
+            ret.put("needsPermission", !granted);
+            ret.put("size", out.length());
+            call.resolve(ret);
+
+            if (granted) {
+                final File apk = out;
+                final Context installCtx = ctx;
+                main.post(() -> installApk(installCtx, apk));
             }
         });
+    }
+
+    /** 下载一次，能续传就续传 */
+    private void downloadOnce(String url, File out) throws Exception {
+        long have = out.exists() ? out.length() : 0;
+        HttpURLConnection conn = null;
+        InputStream in = null;
+        FileOutputStream fos = null;
+        try {
+            conn = (HttpURLConnection) new URL(url).openConnection();
+            conn.setRequestProperty("User-Agent", "TeyvatTeam-Updater");
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(CONNECT_TIMEOUT);
+            conn.setReadTimeout(READ_TIMEOUT);
+            if (have > 0) {
+                conn.setRequestProperty("Range", "bytes=" + have + "-");
+            }
+            conn.connect();
+            int status = conn.getResponseCode();
+            if (status == HttpURLConnection.HTTP_MOVED_TEMP
+                    || status == HttpURLConnection.HTTP_MOVED_PERM
+                    || status == 307
+                    || status == 308) {
+                String location = conn.getHeaderField("Location");
+                if (location != null) {
+                    conn.disconnect();
+                    // 手动跟一次跨域重定向（GitHub 的下载地址会跳到 release-assets 域名）
+                    URL next = new URL(location);
+                    conn = (HttpURLConnection) next.openConnection();
+                    conn.setRequestProperty("User-Agent", "TeyvatTeam-Updater");
+                    conn.setConnectTimeout(CONNECT_TIMEOUT);
+                    conn.setReadTimeout(READ_TIMEOUT);
+                    if (have > 0) conn.setRequestProperty("Range", "bytes=" + have + "-");
+                    conn.connect();
+                    status = conn.getResponseCode();
+                }
+            }
+            if (status == 416) {
+                // 续传请求超出文件长度，说明文件其实已经完整
+                out.delete();
+                throw new Exception("服务器返回 416，重新下载");
+            }
+            if (status != HttpURLConnection.HTTP_OK && status != 206) {
+                throw new Exception("HTTP " + status);
+            }
+
+            boolean append = status == 206 && have > 0;
+            if (!append) have = 0;
+            long total = have + conn.getContentLength();
+
+            in = conn.getInputStream();
+            fos = new FileOutputStream(out, append);
+            byte[] buf = new byte[32 * 1024];
+            long done = have;
+            int n;
+            long lastEmit = 0;
+            while ((n = in.read(buf)) != -1) {
+                fos.write(buf, 0, n);
+                done += n;
+                long now = System.currentTimeMillis();
+                if (now - lastEmit > 150) {
+                    lastEmit = now;
+                    JSObject p = new JSObject();
+                    p.put("downloaded", done);
+                    p.put("total", total);
+                    p.put("percent", total > 0 ? (int) (done * 100L / total) : -1);
+                    notifyListeners("progress", p);
+                }
+            }
+            fos.flush();
+            long size = out.length();
+            if (total > 0 && size < total) {
+                throw new Exception("连接中断（" + size + "/" + total + "）");
+            }
+        } finally {
+            try {
+                if (fos != null) fos.close();
+            } catch (Exception ignored) {
+            }
+            try {
+                if (in != null) in.close();
+            } catch (Exception ignored) {
+            }
+            if (conn != null) conn.disconnect();
+        }
     }
 
     private boolean canInstallPackages(Context ctx) {

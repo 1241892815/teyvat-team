@@ -4,6 +4,7 @@ export interface UpdaterPlugin {
   getInfo(): Promise<{ version: string; versionCode: number }>
   canInstall(): Promise<{ granted: boolean }>
   openInstallSettings(): Promise<void>
+  openUrl(options: { url: string }): Promise<void>
   downloadAndInstall(options: { url: string; fileName?: string }): Promise<{ path: string }>
   addListener(
     eventName: 'progress',
@@ -86,6 +87,15 @@ export async function canInstallPackages(): Promise<boolean> {
 
 export async function openInstallSettings(): Promise<void> {
   if (isNativeApp()) await Updater.openInstallSettings()
+}
+
+/** 下载失败时的兜底：交给系统浏览器去下 */
+export async function openInBrowser(url: string): Promise<void> {
+  if (isNativeApp()) {
+    await Updater.openUrl({ url })
+  } else {
+    window.open(url, '_blank', 'noopener')
+  }
 }
 
 /** 下载并拉起系统安装界面（用户仍需在系统弹窗里点“安装”） */
