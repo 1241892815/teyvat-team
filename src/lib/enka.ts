@@ -1,4 +1,6 @@
+import { CapacitorHttp } from '@capacitor/core'
 import type { CharacterDetail, Reliquary, Weapon } from './hoyolab'
+import { isNativeApp } from './updater'
 
 /**
  * Enka.Network 公开接口：按 UID 读取玩家「角色展柜」里的角色，
@@ -81,16 +83,30 @@ export async function fetchEnka(uid: string): Promise<EnkaResult> {
   const clean = uid.trim()
   if (!/^\d{9,10}$/.test(clean)) throw new Error('UID 看起来不对，应该是 9~10 位数字')
 
-  const res = await fetch(`${ENKA_API}/${clean}`, {
-    headers: { Accept: 'application/json' },
-  })
-  if (res.status === 400) throw new Error('UID 格式不正确')
-  if (res.status === 404) throw new Error('没有查到该 UID，或玩家不存在')
-  if (res.status === 424) throw new Error('该玩家的角色展柜未公开（游戏里 设置 → 其他 → 显示角色详情 需要打开）')
-  if (res.status === 429) throw new Error('请求太频繁，等一分钟再试')
-  if (!res.ok) throw new Error(`Enka 返回 ${res.status}`)
-
-  const data = (await res.json()) as EnkaResponse
+  const url = `${ENKA_API}/${clean}`
+  // App 里必须走原生 HTTP：WebView 的跨域策略会直接 Failed to fetch
+  let status = 0
+  let data: EnkaResponse
+  if (isNativeApp()) {
+    const res = await CapacitorHttp.get({
+      url,
+      headers: { Accept: 'application/json' },
+      responseType: 'json',
+      connectTimeout: 15000,
+      readTimeout: 25000,
+    })
+    status = res.status
+    data = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as EnkaResponse
+  } else {
+    const res = await fetch(url, { headers: { Accept: 'application/json' } })
+    status = res.status
+    data = (await res.json()) as EnkaResponse
+  }
+  if (status === 400) throw new Error('UID 格式不正确')
+  if (status === 404) throw new Error('没有查到该 UID，或玩家不存在')
+  if (status === 424) throw new Error('该玩家的角色展柜未公开（游戏里 设置 → 其他 → 显示角色详情 需要打开）')
+  if (status === 429) throw new Error('请求太频繁，等一分钟再试')
+  if (status !== 200) throw new Error(`Enka 返回 ${status}`)
   const loc = await loadLoc()
   const name = (hash?: number | string) => (hash ? loc[String(hash)] ?? '' : '')
 

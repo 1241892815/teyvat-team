@@ -18,6 +18,7 @@ import {
   loginWithMiyoushe,
   serverFromUid,
   upgradeCookie,
+  upgradeFromStoken,
   type ProbeResult,
   type AvatarSummary,
   type CharacterDetail,
@@ -193,8 +194,17 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         return
       }
       const role = roles[0]
-      // 换一套完整令牌（网页登录通常缺 cookie_token / account_id）
-      const upgraded = await upgradeCookie(cookie)
+      // 网页登录缺 cookie_token；如果手动贴的 cookie 里有 stoken，先换成 App 档令牌
+      let upgraded = cookie
+      if (/(?:^|;\s*)stoken=/.test(cookie)) {
+        try {
+          upgraded = await upgradeFromStoken(cookie)
+        } catch (e) {
+          notify(`换令牌失败：${(e as Error).message}`)
+        }
+      } else {
+        upgraded = await upgradeCookie(cookie)
+      }
       const next: AccountBinding = {
         cookie: upgraded,
         uid: role.game_uid,

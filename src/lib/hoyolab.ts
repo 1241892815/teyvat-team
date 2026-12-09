@@ -323,6 +323,58 @@ export async function upgradeCookie(cookie: string): Promise<string> {
   return [...merged.entries()].map(([k, v]) => `${k}=${v}`).join('; ')
 }
 
+/**
+ * 如果 cookie 里带了 stoken，就用它换出 ltoken / cookie_token（App 档令牌）。
+ * stoken 是 App 级凭证，换出来的令牌才有权读原神战绩。
+ */
+export async function upgradeFromStoken(cookie: string): Promise<string> {
+  const stoken = /(?:^|;\s*)stoken=([^;]+)/.exec(cookie)?.[1]
+  if (!stoken) return cookie
+  const uid = /(?:^|;\s*)(?:ltuid_v2|ltuid|account_id_v2|account_id)=([^;]+)/.exec(cookie)?.[1] ?? ''
+  if (!uid) return cookie
+
+  const map = new Map<string, string>()
+  for (const part of cookie.split(';')) {
+    const item = part.trim()
+    const eq = item.indexOf('=')
+    if (eq > 0) map.set(item.slice(0, eq), item.slice(eq + 1))
+  }
+
+  const fetchAuth = async (path: string): Promise<Record<string, unknown>> => {
+    const res = await CapacitorHttp.request({
+      url: `${PASSAPI_HOST}${path}`,
+      method: 'GET',
+      headers: { Accept: 'application/json', 'User-Agent': 'okhttp/4.8.0' },
+      responseType: 'json',
+      connectTimeout: 15000,
+      readTimeout: 20000,
+    })
+    const payload = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as {
+      retcode?: number
+      message?: string
+      data?: Record<string, unknown>
+    }
+    if (payload?.retcode !== 0) {
+      throw new Error(payload?.message || `换令牌失败（${payload?.retcode ?? '?'}）`)
+    }
+    return payload.data ?? {}
+  }
+
+  const info = await fetchAuth(
+    `/account/auth/api/getCookieAccountInfoBySToken?stoken=${encodeURIComponent(stoken)}&uid=${uid}`,
+  )
+  if (info.cookie_token) map.set('cookie_token', String(info.cookie_token))
+  if (info.account_id) map.set('account_id', String(info.account_id))
+
+  const lt = await fetchAuth(
+    `/auth/api/getLTokenBySToken?stoken=${encodeURIComponent(stoken)}&uid=${uid}`,
+  )
+  if (lt.ltoken) map.set('ltoken', String(lt.ltoken))
+
+  if (!map.has('ltuid')) map.set('ltuid', uid)
+  return [...map.entries()].map(([k, v]) => `${k}=${v}`).join('; ')
+}
+
 export interface GameRole {
   game_uid: string
   region: string
