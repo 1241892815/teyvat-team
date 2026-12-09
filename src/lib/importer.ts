@@ -208,7 +208,13 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
   try {
     json = JSON.parse(text)
   } catch {
-    throw new Error('这不是一个合法的 JSON 文件')
+    const tail = text.slice(-24).replace(/\s+/g, ' ')
+    if (!text.trimEnd().endsWith('}')) {
+      throw new Error(
+        `文件不完整，结尾是「${tail}」，多半是传输/复制时被截断了。请用数据线或「发送文件」重新拷一份（完整约 1.3 MB）`,
+      )
+    }
+    throw new Error(`JSON 格式有误，结尾是「${tail}」。如果文件是完整的，把这段发我`)
   }
 
   const root = (json ?? {}) as Raw
