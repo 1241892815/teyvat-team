@@ -23,6 +23,7 @@ import {
   type CharacterDetail,
 } from '../lib/hoyolab'
 import type { Character } from '../lib/types'
+import { fetchEnka } from '../lib/enka'
 import { isNativeApp } from '../lib/updater'
 
 const STAT_IDS: Record<string, string> = {
@@ -49,6 +50,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   const syncOnNextLoad = useRef(false)
   const [binding, setBinding] = useState<AccountBinding | null>(() => loadAccount())
   const [cookieInput, setCookieInput] = useState('')
+  const [uidInput, setUidInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [avatars, setAvatars] = useState<AvatarSummary[]>([])
@@ -71,6 +73,29 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
       setLoading(true)
       setError('')
       try {
+        if (b.mode === 'uid') {
+          const { characters } = await fetchEnka(b.uid)
+          const map: Record<number, CharacterDetail> = {}
+          for (const c of characters) map[c.id] = c
+          setAvatars(
+            characters.map((c) => ({
+              id: c.id,
+              level: c.level,
+              rarity: c.rarity,
+              actived_constellation_num: c.actived_constellation_num,
+              fetter: c.fetter,
+            })),
+          )
+          setDetails(map)
+          setActiveDays(null)
+          if (syncOnNextLoad.current) {
+            // 展柜只是账号里的一小部分角色，用它同步会把其他角色全标成未拥有，所以只提示
+            syncOnNextLoad.current = false
+            notify(`展柜里只有 ${characters.length} 名角色，未改动图鉴的拥有状态`)
+          }
+          return
+        }
+
         let list: AvatarSummary[] = []
         let merged: Record<number, CharacterDetail> = {}
         let days: number | null = null
@@ -127,6 +152,26 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   useEffect(() => {
     if (binding) void loadData(binding)
   }, [binding, loadData])
+
+  const loadFromUid = async () => {
+    const uid = uidInput.trim()
+    if (!/^\d{9,10}$/.test(uid)) {
+      setError('UID 应该是 9~10 位数字')
+      return
+    }
+    const next: AccountBinding = {
+      mode: 'uid',
+      cookie: '',
+      uid,
+      server: serverFromUid(uid),
+      nickname: '',
+      updatedAt: Date.now(),
+    }
+    saveAccount(next)
+    setBinding(next)
+    setError('')
+    notify('正在读取角色展柜…')
+  }
 
   const bindWithCookie = async (rawCookie: string) => {
     const cookie = normalizeCookie(rawCookie)
@@ -187,19 +232,34 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
     return (
       <div className="view">
         <div className="group bind-card">
-          <h3>绑定米游社</h3>
+          <h3>读取我的角色</h3>
           <p className="hint">
-            登录后可以读取你账号上的角色：等级、命座、好感度、天赋、武器和圣遗物。
-            登录在 App 内置页面里完成，账号密码不经过我们的代码，只保存登录凭证在本机。
+            输入你的 UID，直接读取游戏内「角色展柜」的角色 —— 带等级、命座、好感度、天赋、武器和圣遗物。
+            不需要登录，也不用填任何凭证。
           </p>
-          <button className="btn primary wide" onClick={loginInApp} disabled={loading}>
-            {loading ? '读取中…' : '用米游社账号登录'}
+          <div className="field">
+            <span>UID</span>
+            <input
+              value={uidInput}
+              onChange={(e) => setUidInput(e.target.value.replace(/\D/g, ''))}
+              placeholder="125815953"
+              inputMode="numeric"
+            />
+          </div>
+          <button className="btn primary wide" onClick={() => void loadFromUid()} disabled={loading}>
+            {loading ? '读取中…' : '读取角色展柜'}
           </button>
+          <p className="hint">
+            只能读到展柜里的角色（最多 8 个）。游戏里 设置 → 其他 → 显示角色详情 需要打开。
+          </p>
 
           {error && <p className="status error">{error}</p>}
 
           <details className="manual">
-            <summary>手动填 Cookie（备用方式）</summary>
+            <summary>用米游社账号登录（备用，接口限制较多）</summary>
+            <button className="btn wide" onClick={loginInApp} disabled={loading}>
+              {loading ? '读取中…' : '用米游社账号登录'}
+            </button>
             <ol className="bind-steps">
               <li>电脑浏览器打开 miyoushe.com 并登录</li>
               <li>按 F12 → Application（应用）→ Cookies → https://www.miyoushe.com</li>
@@ -261,16 +321,18 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
       {error && (
         <div className="diag-box">
           <p className="status error">{error}</p>
-          <button
-            className="chip small"
-            onClick={async () => {
-              if (!binding) return
-              setDiagnostics([])
-              setDiagnostics(await diagnose(binding.cookie, binding.uid, binding.server))
-            }}
-          >
-            诊断接口
-          </button>
+          {binding.mode !== 'uid' && (
+            <button
+              className="chip small"
+              onClick={async () => {
+                if (!binding) return
+                setDiagnostics([])
+                setDiagnostics(await diagnose(binding.cookie, binding.uid, binding.server))
+              }}
+            >
+              诊断接口
+            </button>
+          )}
           {diagnostics.length > 0 && (
             <>
               <ul className="diag-list">
@@ -307,7 +369,17 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
               const d = details[a.id]
               const local = byId.get(a.id)
               return (
-                <div key={a.id} className="my-card" onClick={() => setSelected(d ?? { ...a, name: local?.name ?? String(a.id) })}>
+                <div
+                  key={a.id}
+                  className="my-card"
+                  onClick={() =>
+                    setSelected(
+                      d
+                        ? { ...d, name: d.name || local?.name || String(a.id) }
+                        : { ...a, name: local?.name ?? String(a.id) },
+                    )
+                  }
+                >
                   <div className="my-art">
                     <img
                       src={avatarUrl(a)}

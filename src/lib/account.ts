@@ -3,6 +3,8 @@ import type { Reliquary, ReliquaryProp } from './hoyolab'
 const KEY = 'teyvat-team/account/v1'
 
 export interface AccountBinding {
+  /** cookie = 米游社登录；uid = 直接用 UID 读公开角色展柜 */
+  mode?: 'cookie' | 'uid'
   cookie: string
   uid: string
   server: string
@@ -15,7 +17,8 @@ export function loadAccount(): AccountBinding | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AccountBinding
-    if (!parsed.cookie || !parsed.uid) return null
+    if (!parsed.uid) return null
+    if (parsed.mode !== 'uid' && !parsed.cookie) return null
     return parsed
   } catch {
     return null
