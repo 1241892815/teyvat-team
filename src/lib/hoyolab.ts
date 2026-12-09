@@ -1,0 +1,205 @@
+import { CapacitorHttp } from '@capacitor/core'
+import { md5 } from 'js-md5'
+import { isNativeApp } from './updater'
+
+/**
+ * 米游社（原神战绩）接口封装。
+ *
+ * 注意：
+ * - 这些是社区逆向出来的接口，米哈游随时可能改；出错时把 retcode/message 原样显示出来方便排查。
+ * - 浏览器里会被同源策略拦掉，所以走 Capacitor 的原生 HTTP（Android 上无 CORS）。
+ * - 只读取你自己的账号数据，cookie 只存在本机。
+ */
+
+const RECORD_HOST = 'https://api-takumi-record.mihoyo.com'
+const PASSAPI_HOST = 'https://api-takumi.mihoyo.com'
+const SALT = 'xV8v4Qu54lUKrEYFZkJhB8cuOh9Asafs'
+const APP_VERSION = '2.11.1'
+const CLIENT_TYPE = '5'
+
+export const SERVERS: Record<string, string> = {
+  cn_gf01: '天空岛',
+  cn_qd01: '世界树',
+  os_usa: '美服',
+  os_euro: '欧服',
+  os_asia: '亚服',
+  os_cht: '港澳台服',
+}
+
+/** 从 UID 猜服务器（国服 1/2/3 开头是天空岛，5 开头是世界树） */
+export function serverFromUid(uid: string): string {
+  const head = uid.trim().charAt(0)
+  if (head === '5') return 'cn_qd01'
+  if (head === '1' || head === '2' || head === '3') return 'cn_gf01'
+  return 'cn_gf01'
+}
+
+function randomDeviceId(): string {
+  const hex = '0123456789abcdef'
+  let out = ''
+  for (let i = 0; i < 32; i++) out += hex[Math.floor(Math.random() * 16)]
+  return out
+}
+
+export function deviceId(): string {
+  const KEY = 'teyvat-team/device'
+  try {
+    const saved = localStorage.getItem(KEY)
+    if (saved) return saved
+    const id = randomDeviceId()
+    localStorage.setItem(KEY, id)
+    return id
+  } catch {
+    return randomDeviceId()
+  }
+}
+
+/** 米游社 web/app 的 DS 签名（v2） */
+function sign(query: string, body: string): string {
+  const t = Math.floor(Date.now() / 1000)
+  const r = Math.floor(Math.random() * 900000 + 100000)
+  const check = md5(`salt=${SALT}&t=${t}&r=${r}&b=${body}&q=${query}`)
+  return `${t},${r},${check}`
+}
+
+interface ApiResult<T> {
+  retcode: number
+  message: string
+  data: T
+}
+
+async function request<T>(
+  url: string,
+  cookie: string,
+  init: { method?: 'GET' | 'POST'; body?: unknown } = {},
+): Promise<T> {
+  const urlObj = new URL(url)
+  const query = urlObj.search.replace(/^\?/, '')
+  const bodyText = init.body ? JSON.stringify(init.body) : ''
+
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    'x-rpc-app_version': APP_VERSION,
+    'x-rpc-client_type': CLIENT_TYPE,
+    'x-rpc-language': 'zh-cn',
+    'x-rpc-device_id': deviceId(),
+    'User-Agent': `Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0 Mobile Safari/537.36 miHoYoBBS/${APP_VERSION}`,
+    Cookie: cookie,
+    DS: sign(query, bodyText),
+  }
+
+  if (!isNativeApp()) {
+    throw new Error('网页版受浏览器跨域限制，请用 Android App 登录米游社')
+  }
+
+  const res = await CapacitorHttp.request({
+    url,
+    method: init.method ?? 'GET',
+    headers,
+    data: init.body,
+    responseType: 'json',
+    connectTimeout: 15000,
+    readTimeout: 20000,
+  })
+
+  const payload = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as ApiResult<T>
+  if (!payload || typeof payload !== 'object') {
+    throw new Error(`接口返回异常（HTTP ${res.status}）`)
+  }
+  if (payload.retcode !== 0) {
+    throw new Error(`${payload.message || '请求失败'}（retcode ${payload.retcode}）`)
+  }
+  return payload.data
+}
+
+export interface GameRole {
+  game_uid: string
+  region: string
+  nickname: string
+  level: number
+}
+
+/** 用 cookie 列出绑定的原神角色 */
+export async function fetchRoles(cookie: string): Promise<GameRole[]> {
+  const data = await request<{ list: GameRole[] }>(
+    `${PASSAPI_HOST}/binding/api/getUserGameRolesByCookie?game_biz=hk4e_cn`,
+    cookie,
+  )
+  return data.list ?? []
+}
+
+export interface AvatarSummary {
+  id: number
+  level: number
+  rarity: number
+  actived_constellation_num?: number
+  fetter?: number
+  image?: string
+  element?: string
+}
+
+export interface PlayerOverview {
+  avatars: AvatarSummary[]
+  stats?: { active_day_number?: number; achievement_number?: number }
+  role?: { nickname?: string; level?: number }
+}
+
+/** 角色展柜 / 概览 */
+export async function fetchOverview(cookie: string, uid: string, server: string): Promise<PlayerOverview> {
+  return request<PlayerOverview>(
+    `${RECORD_HOST}/game_record/app/genshin/api/index?server=${server}&role_id=${uid}`,
+    cookie,
+  )
+}
+
+export interface ReliquaryProp {
+  appendPropId: string
+  statValue: number
+}
+
+export interface Reliquary {
+  id?: number
+  name: string
+  level: number
+  rarity: number
+  pos: number
+  mainPropId?: string
+  appendPropIdList?: ReliquaryProp[]
+  setName?: string
+  icon?: string
+}
+
+export interface Weapon {
+  name: string
+  level: number
+  rarity: number
+  affixLevel?: number
+  promoteLevel?: number
+  icon?: string
+}
+
+export interface CharacterDetail extends AvatarSummary {
+  name: string
+  weapon?: Weapon
+  reliquaries?: Reliquary[]
+  skillLevelMap?: Record<string, number>
+  fight_props?: Record<string, number>
+  base_props?: Record<string, number>
+}
+
+/** 角色详细数据（武器 / 圣遗物 / 天赋 / 属性） */
+export async function fetchCharacterDetails(
+  cookie: string,
+  uid: string,
+  server: string,
+  ids: number[],
+): Promise<CharacterDetail[]> {
+  if (ids.length === 0) return []
+  const data = await request<{ avatars: CharacterDetail[] }>(
+    `${RECORD_HOST}/game_record/app/genshin/api/character`,
+    cookie,
+    { method: 'POST', body: { character_ids: ids, role_id: uid, server } },
+  )
+  return data.avatars ?? []
+}

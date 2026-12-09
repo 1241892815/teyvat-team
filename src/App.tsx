@@ -3,6 +3,7 @@ import rosterJson from './data/roster.json'
 import { DexView } from './components/DexView'
 import { DetailSheet } from './components/DetailSheet'
 import { ElementPicker } from './components/ElementPicker'
+import { MyCharactersView } from './components/MyCharactersView'
 import { SettingsView } from './components/SettingsView'
 import { TeamEditSheet } from './components/TeamEditSheet'
 import { TeamView } from './components/TeamView'
@@ -22,7 +23,7 @@ const VERSION = __APP_VERSION__
 const TRAVELER_BOY = 'PlayerBoy'
 const TRAVELER_GIRL = 'PlayerGirl'
 
-type Tab = 'dex' | 'team' | 'me'
+type Tab = 'dex' | 'team' | 'mine' | 'me'
 
 export default function App() {
   const [state, setState] = useState<AppState>(loadState)
@@ -202,6 +203,7 @@ export default function App() {
             notify={notify}
           />
         )}
+        {tab === 'mine' && <MyCharactersView roster={CHARS} notify={notify} />}
         {tab === 'me' && (
           <SettingsView
             version={VERSION}
@@ -238,6 +240,12 @@ export default function App() {
             <path d="M3.4 20c.5-3.2 2.8-5 5.6-5s5.1 1.8 5.6 5" strokeLinecap="round" />
             <circle cx="17" cy="9.4" r="2.4" />
             <path d="M16 15.1c2.3.2 4 1.9 4.4 4.5" strokeLinecap="round" />
+          </svg>
+        </TabButton>
+        <TabButton active={tab === 'mine'} onClick={() => setTab('mine')} label="我的角色">
+          <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <circle cx="12" cy="8" r="3.6" />
+            <path d="M4.6 20c.7-4 3.7-6.2 7.4-6.2s6.7 2.2 7.4 6.2" strokeLinecap="round" />
           </svg>
         </TabButton>
         <TabButton active={tab === 'me'} onClick={() => setTab('me')} label="设置">

@@ -1,0 +1,359 @@
+import { useCallback, useEffect, useState } from 'react'
+import {
+  artifactScore,
+  formatProp,
+  loadAccount,
+  normalizeCookie,
+  propName,
+  saveAccount,
+  slotName,
+  type AccountBinding,
+} from '../lib/account'
+import {
+  SERVERS,
+  fetchCharacterDetails,
+  fetchOverview,
+  fetchRoles,
+  serverFromUid,
+  type AvatarSummary,
+  type CharacterDetail,
+} from '../lib/hoyolab'
+import type { Character } from '../lib/types'
+import { isNativeApp } from '../lib/updater'
+
+const STAT_IDS: Record<string, string> = {
+  '2000': '生命值上限',
+  '2001': '攻击力',
+  '2002': '防御力',
+  '2003': '元素精通',
+  '2004': '暴击率',
+  '2005': '暴击伤害',
+  '2006': '治疗加成',
+  '2007': '受治疗加成',
+  '2008': '元素充能效率',
+}
+const PERCENT_STATS = new Set(['2004', '2005', '2006', '2007', '2008'])
+
+interface Props {
+  roster: Character[]
+  notify: (msg: string) => void
+}
+
+export function MyCharactersView({ roster, notify }: Props) {
+  const [binding, setBinding] = useState<AccountBinding | null>(() => loadAccount())
+  const [cookieInput, setCookieInput] = useState('')
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [avatars, setAvatars] = useState<AvatarSummary[]>([])
+  const [details, setDetails] = useState<Record<number, CharacterDetail>>({})
+  const [selected, setSelected] = useState<CharacterDetail | null>(null)
+  const [activeDays, setActiveDays] = useState<number | null>(null)
+
+  const byId = new Map(roster.map((c) => [Number(c.id), c]))
+
+  const avatarUrl = (a: AvatarSummary): string => {
+    const fromApi = (a as { image?: string }).image
+    if (fromApi) return `https://enka.network/ui/${fromApi}.png`
+    const local = byId.get(a.id)
+    return local ? `https://enka.network/ui/${local.icon}.png` : ''
+  }
+
+  const loadData = useCallback(
+    async (b: AccountBinding) => {
+      setLoading(true)
+      setError('')
+      try {
+        const overview = await fetchOverview(b.cookie, b.uid, b.server)
+        const list = overview.avatars ?? []
+        setAvatars(list)
+        setActiveDays(overview.stats?.active_day_number ?? null)
+
+        // 分段拉详情，避免一次请求太大
+        const merged: Record<number, CharacterDetail> = {}
+        for (let i = 0; i < list.length; i += 10) {
+          const chunk = list.slice(i, i + 10).map((a) => a.id)
+          const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, chunk)
+          for (const d of res) merged[d.id] = d
+        }
+        setDetails(merged)
+        if (list.length === 0) {
+          setError('这个账号没有可读取的角色数据：请先在游戏里把角色放进「角色展柜」')
+        }
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setLoading(false)
+      }
+    },
+    [],
+  )
+
+  useEffect(() => {
+    if (binding) void loadData(binding)
+  }, [binding, loadData])
+
+  const bind = async () => {
+    const cookie = normalizeCookie(cookieInput)
+    if (!cookie.includes('=')) {
+      setError('请粘贴完整的米游社 Cookie（包含 ltuid 和 ltoken）')
+      return
+    }
+    setLoading(true)
+    setError('')
+    try {
+      const roles = await fetchRoles(cookie)
+      if (roles.length === 0) {
+        setError('这个 Cookie 下没有查到原神角色，确认登录的是国服/亚服原神账号')
+        return
+      }
+      const role = roles[0]
+      const next: AccountBinding = {
+        cookie,
+        uid: role.game_uid,
+        server: role.region || serverFromUid(role.game_uid),
+        nickname: role.nickname,
+        updatedAt: Date.now(),
+      }
+      saveAccount(next)
+      setBinding(next)
+      setCookieInput('')
+      notify(`已绑定 ${role.nickname}`)
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const unbind = () => {
+    saveAccount(null)
+    setBinding(null)
+    setAvatars([])
+    setDetails({})
+    setError('')
+    notify('已解绑账号')
+  }
+
+  if (!binding) {
+    return (
+      <div className="view">
+        <div className="group bind-card">
+          <h3>绑定米游社</h3>
+          <p className="hint">
+            绑定后可以读取你账号上的角色：等级、命座、好感度、天赋、武器和圣遗物。
+            数据只在你手机上请求，Cookie 仅保存在本机。
+          </p>
+          <ol className="bind-steps">
+            <li>电脑浏览器打开 miyoushe.com 并登录</li>
+            <li>按 F12 → Application（应用）→ Cookies → https://www.miyoushe.com</li>
+            <li>找到 <code>ltuid_v2</code> 和 <code>ltoken_v2</code>（旧账号可能是 ltuid / ltoken）</li>
+            <li>按 <code>ltuid_v2=xxx; ltoken_v2=yyy</code> 的格式粘到下面</li>
+          </ol>
+          <textarea
+            className="cookie-input"
+            value={cookieInput}
+            onChange={(e) => setCookieInput(e.target.value)}
+            placeholder="ltuid_v2=123456789; ltoken_v2=abcdef..."
+            spellCheck={false}
+          />
+          <button className="btn primary wide" onClick={bind} disabled={loading || !cookieInput.trim()}>
+            {loading ? '读取中…' : '绑定并读取角色'}
+          </button>
+          {error && <p className="status error">{error}</p>}
+          {!isNativeApp() && (
+            <p className="hint">
+              网页版会被浏览器的跨域策略拦住，绑定功能请用 Android App。
+            </p>
+          )}
+        </div>
+        <div className="tail-space" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="view">
+      <div className="account-bar">
+        <div>
+          <b>{binding.nickname || binding.uid}</b>
+          <span className="muted">
+            {binding.uid} · {SERVERS[binding.server] ?? binding.server}
+            {activeDays !== null ? ` · 活跃 ${activeDays} 天` : ''}
+          </span>
+        </div>
+        <div className="account-actions">
+          <button className="chip small" onClick={() => void loadData(binding)} disabled={loading}>
+            {loading ? '刷新中…' : '刷新'}
+          </button>
+          <button className="chip small" onClick={unbind}>
+            解绑
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="status error">{error}</p>}
+
+      {avatars.length > 0 && (
+        <>
+          <div className="strip-head">
+            <span>我的角色 {avatars.length} 名</span>
+            <span className="strip-tip">点开看武器与圣遗物</span>
+          </div>
+          <div className="my-grid">
+            {avatars.map((a) => {
+              const d = details[a.id]
+              const local = byId.get(a.id)
+              return (
+                <div key={a.id} className="my-card" onClick={() => setSelected(d ?? { ...a, name: local?.name ?? String(a.id) })}>
+                  <div className="my-art">
+                    <img
+                      src={avatarUrl(a)}
+                      alt=""
+                      loading="lazy"
+                      onError={(e) => {
+                        const img = e.currentTarget
+                        if (local && img.dataset.fb !== '1') {
+                          img.dataset.fb = '1'
+                          img.src = `https://enka.network/ui/${local.icon}.png`
+                        }
+                      }}
+                    />
+                    <span className="my-lv">Lv.{a.level}</span>
+                    {typeof a.actived_constellation_num === 'number' && a.actived_constellation_num > 0 && (
+                      <span className="my-cons">C{a.actived_constellation_num}</span>
+                    )}
+                  </div>
+                  <div className="my-name">{d?.name ?? local?.name ?? a.id}</div>
+                  {typeof a.fetter === 'number' && a.fetter > 0 && (
+                    <div className="my-fetter">好感 {a.fetter}</div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+
+      {!loading && avatars.length === 0 && !error && <div className="empty">还没有数据，点右上角刷新试试</div>}
+
+      {selected && (
+        <MyCharSheet detail={selected} onClose={() => setSelected(null)} avatarSrc={avatarUrl(selected)} />
+      )}
+      <div className="tail-space" />
+    </div>
+  )
+}
+
+function MyCharSheet({
+  detail,
+  avatarSrc,
+  onClose,
+}: {
+  detail: CharacterDetail
+  avatarSrc: string
+  onClose: () => void
+}) {
+  const talents = Object.values(detail.skillLevelMap ?? {}).sort((a, b) => b - a)
+  const props = detail.fight_props ?? detail.base_props ?? {}
+  const pieces = [...(detail.reliquaries ?? [])].sort((a, b) => a.pos - b.pos)
+
+  return (
+    <div className="sheet-mask" onClick={onClose}>
+      <div className="detail my-sheet" onClick={(e) => e.stopPropagation()}>
+        <div className="my-sheet-head">
+          {avatarSrc && <img src={avatarSrc} alt="" />}
+          <div>
+            <h2>{detail.name}</h2>
+            <div className="detail-meta">
+              <span>Lv.{detail.level ?? '?'}</span>
+              {typeof detail.actived_constellation_num === 'number' && (
+                <span>命座 {detail.actived_constellation_num}</span>
+              )}
+              {typeof detail.fetter === 'number' && <span>好感 {detail.fetter}</span>}
+            </div>
+          </div>
+          <button className="detail-close" onClick={onClose} aria-label="关闭">
+            ×
+          </button>
+        </div>
+
+        <div className="my-sheet-body">
+          {talents.length > 0 && (
+            <section>
+              <h4>天赋等级</h4>
+              <div className="talent-row">
+                {talents.map((t, i) => (
+                  <span key={i} className="talent-pill">
+                    {t}
+                  </span>
+                ))}
+                <em>（顺序按等级降序，具体名称以游戏内为准）</em>
+              </div>
+            </section>
+          )}
+
+          {detail.weapon && (
+            <section>
+              <h4>武器</h4>
+              <div className="weapon-row">
+                <b>{detail.weapon.name}</b>
+                <span>Lv.{detail.weapon.level}</span>
+                {detail.weapon.affixLevel ? <span>精炼 {detail.weapon.affixLevel}</span> : null}
+                <span className="star">{'★'.repeat(detail.weapon.rarity ?? 0)}</span>
+              </div>
+            </section>
+          )}
+
+          {pieces.length > 0 && (
+            <section>
+              <h4>圣遗物</h4>
+              <div className="relic-row head">
+                <span>部位</span>
+                <span>主词条</span>
+                <span>评分</span>
+              </div>
+              {pieces.map((p) => {
+                const score = artifactScore(p)
+                return (
+                  <div className="relic-row" key={`${p.pos}-${p.name}`}>
+                    <span className="relic-slot">{slotName(p.pos)}</span>
+                    <span className="relic-main">
+                      {p.setName ?? p.name}
+                      <em>
+                        +{p.level} · {propName(p.mainPropId)}
+                      </em>
+                    </span>
+                    <span className={`relic-score ${score.tone}`}>
+                      {score.cv.toFixed(1)}
+                      <em>{score.label}</em>
+                    </span>
+                  </div>
+                )
+              })}
+            </section>
+          )}
+
+          {Object.keys(props).length > 0 && (
+            <section>
+              <h4>属性</h4>
+              <div className="prop-grid">
+                {Object.entries(STAT_IDS)
+                  .filter(([id]) => typeof props[id] === 'number')
+                  .map(([id, name]) => (
+                    <div key={id} className="prop-item">
+                      <span>{name}</span>
+                      <b>
+                        {PERCENT_STATS.has(id)
+                          ? `${(props[id] as number).toFixed(1)}%`
+                          : formatProp(undefined, props[id] as number)}
+                      </b>
+                    </div>
+                  ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
