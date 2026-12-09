@@ -17,6 +17,7 @@ import {
   fetchRoles,
   loginWithMiyoushe,
   serverFromUid,
+  upgradeCookie,
   type ProbeResult,
   type AvatarSummary,
   type CharacterDetail,
@@ -142,8 +143,10 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         return
       }
       const role = roles[0]
+      // 换一套完整令牌（网页登录通常缺 cookie_token / account_id）
+      const upgraded = await upgradeCookie(cookie)
       const next: AccountBinding = {
-        cookie,
+        cookie: upgraded,
         uid: role.game_uid,
         server: role.region || serverFromUid(role.game_uid),
         nickname: role.nickname,

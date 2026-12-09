@@ -258,6 +258,62 @@ export async function diagnose(cookie: string, uid: string, server: string): Pro
   return list
 }
 
+/**
+ * 网页登录拿到的多是 _v2 令牌，而原神战绩接口历史上要 cookie_token + account_id。
+ * 如果 cookie 里有 login_ticket，就用它换一组完整令牌补进去。
+ */
+export async function upgradeCookie(cookie: string): Promise<string> {
+  const ticket = /(?:^|;\s*)login_ticket=([^;]+)/.exec(cookie)?.[1]
+  if (!ticket) return cookie
+  const uid = /(?:^|;\s*)(?:ltuid_v2|ltuid|account_id_v2|account_id)=([^;]+)/.exec(cookie)?.[1] ?? ''
+  if (!uid) return cookie
+
+  const merged = new Map<string, string>()
+  for (const part of cookie.split(';')) {
+    const item = part.trim()
+    const eq = item.indexOf('=')
+    if (eq > 0) merged.set(item.slice(0, eq), item.slice(eq + 1))
+  }
+
+  let added = false
+  for (const tokenType of [3, 4]) {
+    try {
+      const res = await CapacitorHttp.request({
+        url: `${PASSAPI_HOST}/auth/api/getMultiTokenByLoginTicket`,
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+          'User-Agent': 'okhttp/4.8.0',
+        },
+        data: JSON.stringify({ login_ticket: ticket, uid, token_types: tokenType }),
+        responseType: 'json',
+        connectTimeout: 15000,
+        readTimeout: 20000,
+      })
+      const payload = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as {
+        retcode?: number
+        data?: { list?: { name: string; token: string }[] }
+      }
+      for (const item of payload?.data?.list ?? []) {
+        if (item?.name && item?.token) {
+          merged.set(item.name, item.token)
+          added = true
+        }
+      }
+    } catch {
+      // 换不到就算了，继续用原来的 cookie
+    }
+  }
+  if (!added) return cookie
+
+  // uid 兜底补上旧字段
+  if (!merged.has('ltuid')) merged.set('ltuid', uid)
+  if (!merged.has('account_id')) merged.set('account_id', uid)
+
+  return [...merged.entries()].map(([k, v]) => `${k}=${v}`).join('; ')
+}
+
 export interface GameRole {
   game_uid: string
   region: string
