@@ -53,6 +53,17 @@ const PERCENT_STATS = new Set(['2004', '2005', '2006', '2007', '2008'])
 
 const GEAR = gearRaw as { characters: Record<string, { id: number; name: string }> }
 
+/** 读文件：WebView 老版本可能没有 File.text()，留一个 FileReader 兜底 */
+async function readFileText(file: File): Promise<string> {
+  if (typeof file.text === 'function') return await file.text()
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result ?? ''))
+    reader.onerror = () => reject(new Error('读取文件失败，换个文件管理器再试'))
+    reader.readAsText(file, 'utf-8')
+  })
+}
+
 /** GOOD 的角色 key（PascalCase）→ 中文名 */
 function byKeyName(key: string): string {
   if (!key) return ''
@@ -244,7 +255,14 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
     setError('')
     setLoading(true)
     try {
-      const text = await file.text()
+      const raw = await readFileText(file)
+      const text = raw.replace(/^\uFEFF/, '').trim()
+      if (!text) throw new Error(`文件是空的（${file.size} 字节）`)
+      if (text[0] !== '{' && text[0] !== '[') {
+        throw new Error(
+          `文件内容开头不是 JSON：${text.slice(0, 24).replace(/\s+/g, ' ')}（共 ${file.size} 字节）`,
+        )
+      }
       const { characters, weapons, artifacts, achievements, uid, warnings } = parseImportFile(text, roster)
       if (characters.length === 0) throw new Error('文件里没解析出角色')
       const fixed = characters.map((c) => ({
