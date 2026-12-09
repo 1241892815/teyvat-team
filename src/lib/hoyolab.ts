@@ -137,7 +137,12 @@ export interface ProbeResult {
 }
 
 /** 原样发一次请求，不抛错，用于排障 */
-async function probe(label: string, url: string, cookie: string): Promise<ProbeResult> {
+async function probe(
+  label: string,
+  url: string,
+  cookie: string,
+  extraHeaders: Record<string, string> = {},
+): Promise<ProbeResult> {
   const query = new URL(url).search.replace(/^\?/, '')
   try {
     const res = await CapacitorHttp.request({
@@ -152,6 +157,7 @@ async function probe(label: string, url: string, cookie: string): Promise<ProbeR
         'x-rpc-page': 'v1.9.0_#/ys',
         Cookie: cookie,
         DS: sign(query, ''),
+        ...extraHeaders,
       },
       responseType: 'json',
       connectTimeout: 15000,
@@ -187,6 +193,17 @@ export async function diagnose(cookie: string, uid: string, server: string): Pro
   )
   list.push(
     await probe('玩家名片 card', `${RECORD_HOST}/game_record/card/wapi/getGameRecordCard?uid=${uid}`, cookie),
+  )
+  list.push(
+    await probe(
+      '总览（带 Referer）',
+      `${RECORD_HOST}/game_record/app/genshin/api/index?server=${server}&role_id=${uid}`,
+      cookie,
+      { Referer: 'https://webstatic.mihoyo.com/', Origin: 'https://webstatic.mihoyo.com' },
+    ),
+  )
+  list.push(
+    await probe('深境螺旋 spiralAbyss', `${RECORD_HOST}/game_record/app/genshin/api/spiralAbyss?schedule_type=1&server=${server}&role_id=${uid}`, cookie),
   )
   return list
 }

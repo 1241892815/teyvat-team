@@ -70,11 +70,12 @@ export function SettingsView({
       setProgress(0)
       setFailed(false)
       const res = await downloadAndInstall(release.apkUrl, (p) => setProgress(p))
-      setStatus(
-        res.method === 'intent-fallback'
-          ? '下载完成，已用兼容方式唤起安装器，请在系统弹窗里点「安装」'
-          : '下载完成，请在系统弹窗里点「安装」',
-      )
+      if (res.method.startsWith('intent-fallback')) {
+        const reason = res.method.split('|')[1] ?? ''
+        setStatus(`下载完成，但系统会话安装失败，已回退兼容方式。原因：${reason}`)
+      } else {
+        setStatus('下载完成，请在系统弹窗里点「安装」')
+      }
     } catch (e) {
       setFailed(true)
       setStatus(`更新失败：${(e as Error).message}`)

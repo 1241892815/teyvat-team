@@ -270,10 +270,11 @@ public class UpdaterPlugin extends Plugin {
             installViaSession(ctx, apk);
             return "session";
         } catch (Exception e) {
-            // 换下一条路
+            // 会话安装失败：把原因带回去，方便排查
+            String reason = e.getClass().getSimpleName() + ": " + e.getMessage();
+            installWithIntent(ctx, apk);
+            return "intent-fallback|" + reason;
         }
-        installWithIntent(ctx, apk);
-        return "intent-fallback";
     }
 
     private void installViaSession(Context ctx, File apk) throws Exception {
