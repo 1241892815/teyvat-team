@@ -114,8 +114,10 @@ export function formatProp(id: string | undefined, value: number): string {
 export function critValue(list: ReliquaryProp[] = []): number {
   let cv = 0
   for (const p of list) {
-    if (p.appendPropId === 'FIGHT_PROP_CRITICAL') cv += p.statValue * 2
-    if (p.appendPropId === 'FIGHT_PROP_CRITICAL_HURT') cv += p.statValue
+    const key = (p.appendPropId || '').toLowerCase()
+    // 兼容三种写法：接口原始 id、GOOD 的 key、导入时已转成的中文
+    if (key === 'fight_prop_critical' || key === 'critrate_' || key === '暴击率') cv += p.statValue * 2
+    else if (key === 'fight_prop_critical_hurt' || key === 'critdmg_' || key === '暴击伤害') cv += p.statValue
   }
   return cv
 }

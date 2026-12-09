@@ -148,7 +148,7 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
   const weapons = Array.isArray(root.weapons) ? (root.weapons as Raw[]) : []
   const artifacts = Array.isArray(root.artifacts) ? (root.artifacts as Raw[]) : []
   const warnings: string[] = []
-  const characters: HoyolabDetail[] = []
+  const byId = new Map<number, HoyolabDetail>()
 
   for (const entry of charList) {
     const key = asString(entry.key)
@@ -160,7 +160,7 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
         : info
           ? roster.find((c) => Number(c.id) === info.id)
           : undefined
-    const id = info?.id ?? asNumber(entry.id) ?? 0
+    const id = info?.id ?? (matched ? Number(matched.id) : asNumber(entry.id))
 
     const talent = (entry.talent ?? {}) as Raw
     const skillLevelMap: Record<string, number> = {}
@@ -203,7 +203,7 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
 
     if (!matched) warnings.push(`未对上图鉴：${key || id}`)
 
-    characters.push({
+    const character = {
       id,
       name: matched?.name ?? info?.name ?? prettify(key),
       level: asNumber(entry.level),
@@ -214,8 +214,12 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
       weapon,
       reliquaries,
       element: ELEMENTS[asString(entry.element).toLowerCase()] ?? matched?.element,
-    } as HoyolabDetail)
+    } as HoyolabDetail
+
+    // 同一角色可能有多条记录（例如旅行者的不同元素），保留等级最高的那条
+    const prev = byId.get(id)
+    if (!prev || character.level > prev.level) byId.set(id, character)
   }
 
-  return { characters, warnings }
+  return { characters: [...byId.values()], warnings }
 }
