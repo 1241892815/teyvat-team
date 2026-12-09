@@ -1186,6 +1186,23 @@ button {
   color: var(--danger);
 }
 
+.import-box {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.import-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.import-btn input {
+  display: none;
+}
+
 .qr-box {
   display: flex;
   flex-direction: column;

@@ -26,6 +26,7 @@ import {
 } from '../lib/hoyolab'
 import type { Character } from '../lib/types'
 import { fetchEnka } from '../lib/enka'
+import { loadImported, parseImportFile, saveImported } from '../lib/importer'
 import { createQrLogin, pollQrLogin } from '../lib/qrlogin'
 import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
@@ -80,6 +81,29 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
       setLoading(true)
       setError('')
       try {
+        if (b.mode === 'import') {
+          const stored = loadImported()
+          if (!stored || stored.characters.length === 0) {
+            throw new Error('还没有导入过角色数据，点上面的按钮选一个 JSON 文件')
+          }
+          const map: Record<number, CharacterDetail> = {}
+          for (const c of stored.characters) {
+            map[c.id] = { ...c, name: c.name || byId.get(c.id)?.name || `#${c.id}` }
+          }
+          setAvatars(
+            stored.characters.map((c) => ({
+              id: c.id,
+              level: c.level,
+              rarity: c.rarity,
+              actived_constellation_num: c.actived_constellation_num,
+              fetter: c.fetter,
+            })),
+          )
+          setDetails(map)
+          setActiveDays(null)
+          return
+        }
+
         if (b.mode === 'uid') {
           const { characters } = await fetchEnka(b.uid)
           const map: Record<number, CharacterDetail> = {}
@@ -188,6 +212,37 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   useEffect(() => {
     if (binding) void loadData(binding)
   }, [binding, loadData])
+
+  const importFile = async (file: File) => {
+    setError('')
+    setLoading(true)
+    try {
+      const text = await file.text()
+      const { characters, warnings } = parseImportFile(text, roster)
+      if (characters.length === 0) throw new Error('文件里没解析出角色')
+      const fixed = characters.map((c) => ({
+        ...c,
+        name: c.name || byId.get(c.id)?.name || `#${c.id}`,
+      }))
+      saveImported(fixed)
+      const next: AccountBinding = {
+        mode: 'import',
+        cookie: '',
+        uid: '',
+        server: '',
+        nickname: `导入 ${fixed.length} 名`,
+        updatedAt: Date.now(),
+      }
+      saveAccount(next)
+      setBinding(next)
+      notify(`已导入 ${fixed.length} 名角色`)
+      if (warnings.length > 0) setError(warnings.join('；'))
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const loadFromUid = async () => {
     const uid = uidInput.trim()
@@ -339,6 +394,25 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
           </p>
 
           {error && <p className="status error">{error}</p>}
+
+          <div className="import-box">
+            <label className="btn wide import-btn">
+              导入角色数据（JSON 文件）
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) void importFile(file)
+                  e.target.value = ''
+                }}
+              />
+            </label>
+            <p className="hint">
+              支持胡桃工具箱 / Genshin Optimizer 导出的 GOOD 格式，也支持带角色 id 的简化格式。
+              手机和电脑（网页版）都能用。
+            </p>
+          </div>
 
           <details className="manual">
             <summary>用米游社账号登录（备用，接口限制较多）</summary>

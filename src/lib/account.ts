@@ -4,7 +4,7 @@ const KEY = 'teyvat-team/account/v1'
 
 export interface AccountBinding {
   /** cookie = 米游社登录；uid = 直接用 UID 读公开角色展柜 */
-  mode?: 'cookie' | 'uid'
+  mode?: 'cookie' | 'uid' | 'import'
   cookie: string
   uid: string
   server: string
@@ -18,7 +18,7 @@ export function loadAccount(): AccountBinding | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as AccountBinding
     if (!parsed.uid) return null
-    if (parsed.mode !== 'uid' && !parsed.cookie) return null
+    if (parsed.mode !== 'uid' && parsed.mode !== 'import' && !parsed.cookie) return null
     return parsed
   } catch {
     return null
