@@ -1,11 +1,14 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
+import { Capacitor, CapacitorHttp, registerPlugin } from '@capacitor/core'
 
 export interface UpdaterPlugin {
   getInfo(): Promise<{ version: string; versionCode: number }>
   canInstall(): Promise<{ granted: boolean }>
   openInstallSettings(): Promise<void>
   openUrl(options: { url: string }): Promise<void>
-  downloadAndInstall(options: { url: string; fileName?: string }): Promise<{ path: string }>
+  downloadAndInstall(options: {
+    url: string
+    fileName?: string
+  }): Promise<{ path: string; needsPermission?: boolean; size?: number; method?: string }>
   addListener(
     eventName: 'progress',
     listener: (data: { percent: number; downloaded: number; total: number }) => void,
@@ -36,32 +39,87 @@ export interface ReleaseInfo {
   publishedAt: string
 }
 
+function cleanRepo(repo: string): string {
+  return repo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '')
+}
+
+/**
+ * 备用方案：不走 api.github.com（共享出口 IP 常被限流 403），
+ * 直接看 releases/latest 的跳转地址拿版本号，再读资源列表页拿 apk 链接。
+ */
+async function fetchLatestReleaseByHtml(clean: string): Promise<ReleaseInfo> {
+  const latest = await CapacitorHttp.get({
+    url: `https://github.com/${clean}/releases/latest`,
+    responseType: 'text',
+    connectTimeout: 15000,
+    readTimeout: 20000,
+  })
+  const finalUrl = String((latest as { url?: string }).url ?? '')
+  const tagMatch = finalUrl.match(/\/releases\/tag\/([^/?#]+)/)
+  if (!tagMatch) throw new Error('无法解析最新版本')
+  const tag = decodeURIComponent(tagMatch[1])
+
+  const assets = await CapacitorHttp.get({
+    url: `https://github.com/${clean}/releases/expanded_assets/${tag}`,
+    responseType: 'text',
+    connectTimeout: 15000,
+    readTimeout: 20000,
+  })
+  const html = String(assets.data ?? '')
+  const apkMatch = html.match(/href="([^"]+\/releases\/download\/[^"]+\.apk)"/i)
+  if (!apkMatch) throw new Error('最新 Release 里没有 .apk 文件')
+  const apkUrl = apkMatch[1].startsWith('http') ? apkMatch[1] : `https://github.com${apkMatch[1]}`
+
+  return {
+    version: tag.replace(/^v/i, ''),
+    apkUrl,
+    size: 0,
+    notes: '',
+    publishedAt: '',
+  }
+}
+
 /** 读取 GitHub 仓库最新的 Release */
 export async function fetchLatestRelease(repo: string): Promise<ReleaseInfo> {
-  const clean = repo.trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\/$/, '')
+  const clean = cleanRepo(repo)
   if (!clean || !clean.includes('/')) {
     throw new Error('还没填写更新仓库，形如 用户名/仓库名')
   }
-  const res = await fetch(`https://api.github.com/repos/${clean}/releases/latest`, {
-    headers: { Accept: 'application/vnd.github+json' },
-  })
-  if (res.status === 404) throw new Error('仓库或 Release 不存在')
-  if (res.status === 403) throw new Error('GitHub 访问受限（稍后再试）')
-  if (!res.ok) throw new Error(`GitHub 返回 ${res.status}`)
-  const data = (await res.json()) as {
-    tag_name?: string
-    body?: string
-    published_at?: string
-    assets?: { name: string; browser_download_url: string; size: number }[]
-  }
-  const apk = (data.assets ?? []).find((a) => a.name.toLowerCase().endsWith('.apk'))
-  if (!apk) throw new Error('最新 Release 里没有 .apk 文件')
-  return {
-    version: String(data.tag_name ?? '').replace(/^v/i, ''),
-    apkUrl: apk.browser_download_url,
-    size: apk.size ?? 0,
-    notes: data.body ?? '',
-    publishedAt: data.published_at ?? '',
+  try {
+    const res = await fetch(`https://api.github.com/repos/${clean}/releases/latest`, {
+      headers: { Accept: 'application/vnd.github+json' },
+    })
+    if (res.status === 404) throw new Error('仓库或 Release 不存在')
+    if (!res.ok) throw new Error(`GitHub 接口返回 ${res.status}`)
+    const data = (await res.json()) as {
+      tag_name?: string
+      body?: string
+      published_at?: string
+      assets?: { name: string; browser_download_url: string; size: number }[]
+    }
+    const apk = (data.assets ?? []).find((a) => a.name.toLowerCase().endsWith('.apk'))
+    if (!apk) throw new Error('最新 Release 里没有 .apk 文件')
+    return {
+      version: String(data.tag_name ?? '').replace(/^v/i, ''),
+      apkUrl: apk.browser_download_url,
+      size: apk.size ?? 0,
+      notes: data.body ?? '',
+      publishedAt: data.published_at ?? '',
+    }
+  } catch (e) {
+    // 接口被限流 / 网络受限时换一条路（只读 github.com 页面，不走 API）
+    if (isNativeApp()) {
+      try {
+        return await fetchLatestReleaseByHtml(clean)
+      } catch {
+        // 落到下面统一报错
+      }
+    }
+    const msg = (e as Error).message
+    if (msg.includes('403')) {
+      throw new Error('GitHub 接口被限流（开着 VPN 时常见），关掉 VPN 再试，或直接去 Releases 页面下载')
+    }
+    throw e instanceof Error ? e : new Error(msg)
   }
 }
 
@@ -102,13 +160,14 @@ export async function openInBrowser(url: string): Promise<void> {
 export async function downloadAndInstall(
   url: string,
   onProgress?: (percent: number) => void,
-): Promise<void> {
+): Promise<{ method: string }> {
   let handle: { remove: () => void } | undefined
   if (onProgress) {
     handle = await Updater.addListener('progress', (d) => onProgress(d.percent))
   }
   try {
-    await Updater.downloadAndInstall({ url, fileName: 'teyvat-team-update.apk' })
+    const res = await Updater.downloadAndInstall({ url, fileName: 'teyvat-team-update.apk' })
+    return { method: res?.method ?? '' }
   } finally {
     handle?.remove()
   }

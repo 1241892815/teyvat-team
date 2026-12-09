@@ -150,11 +150,12 @@ public class UpdaterPlugin extends Plugin {
             ret.put("path", out.getAbsolutePath());
             ret.put("needsPermission", !granted);
             ret.put("size", out.length());
-            call.resolve(ret);
-
+            String method = "";
             if (granted) {
-                installApk(ctx, out);
+                method = installApk(ctx, out);
             }
+            ret.put("method", method);
+            call.resolve(ret);
         });
     }
 
@@ -264,14 +265,15 @@ public class UpdaterPlugin extends Plugin {
      * 不经过 FileProvider，因此不会有 MIUI 那个 "provider not exported" 的权限问题。
      * 失败时退回 ACTION_VIEW + FileProvider 的老路子。
      */
-    private void installApk(Context ctx, File apk) {
+    private String installApk(Context ctx, File apk) {
         try {
             installViaSession(ctx, apk);
-            return;
+            return "session";
         } catch (Exception e) {
             // 换下一条路
         }
         installWithIntent(ctx, apk);
+        return "intent-fallback";
     }
 
     private void installViaSession(Context ctx, File apk) throws Exception {

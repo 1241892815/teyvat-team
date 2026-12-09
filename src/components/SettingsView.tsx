@@ -69,8 +69,12 @@ export function SettingsView({
       }
       setProgress(0)
       setFailed(false)
-      await downloadAndInstall(release.apkUrl, (p) => setProgress(p))
-      setStatus('下载完成，请在系统弹窗里点「安装」')
+      const res = await downloadAndInstall(release.apkUrl, (p) => setProgress(p))
+      setStatus(
+        res.method === 'intent-fallback'
+          ? '下载完成，已用兼容方式唤起安装器，请在系统弹窗里点「安装」'
+          : '下载完成，请在系统弹窗里点「安装」',
+      )
     } catch (e) {
       setFailed(true)
       setStatus(`更新失败：${(e as Error).message}`)
