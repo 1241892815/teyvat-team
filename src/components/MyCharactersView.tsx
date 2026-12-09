@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   artifactScore,
   formatProp,
@@ -38,9 +38,12 @@ const PERCENT_STATS = new Set(['2004', '2005', '2006', '2007', '2008'])
 interface Props {
   roster: Character[]
   notify: (msg: string) => void
+  /** 用账号里实际拥有的角色，重写图鉴的拥有状态 */
+  onSyncOwned: (ids: number[]) => void
 }
 
-export function MyCharactersView({ roster, notify }: Props) {
+export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
+  const syncOnNextLoad = useRef(false)
   const [binding, setBinding] = useState<AccountBinding | null>(() => loadAccount())
   const [cookieInput, setCookieInput] = useState('')
   const [loading, setLoading] = useState(false)
@@ -79,6 +82,9 @@ export function MyCharactersView({ roster, notify }: Props) {
         setDetails(merged)
         if (list.length === 0) {
           setError('这个账号没有可读取的角色数据：请先在游戏里把角色放进「角色展柜」')
+        } else if (syncOnNextLoad.current) {
+          syncOnNextLoad.current = false
+          onSyncOwned(list.map((a) => a.id))
         }
       } catch (e) {
         setError((e as Error).message)
@@ -86,7 +92,7 @@ export function MyCharactersView({ roster, notify }: Props) {
         setLoading(false)
       }
     },
-    [],
+    [onSyncOwned],
   )
 
   useEffect(() => {
@@ -116,6 +122,7 @@ export function MyCharactersView({ roster, notify }: Props) {
         updatedAt: Date.now(),
       }
       saveAccount(next)
+      syncOnNextLoad.current = true
       setBinding(next)
       setCookieInput('')
       notify(`已绑定 ${role.nickname}`)
@@ -204,8 +211,15 @@ export function MyCharactersView({ roster, notify }: Props) {
           </span>
         </div>
         <div className="account-actions">
-          <button className="chip small" onClick={() => void loadData(binding)} disabled={loading}>
-            {loading ? '刷新中…' : '刷新'}
+          <button
+            className="chip small"
+            onClick={() => {
+              syncOnNextLoad.current = true
+              void loadData(binding)
+            }}
+            disabled={loading}
+          >
+            {loading ? '刷新中…' : '刷新并同步'}
           </button>
           <button className="chip small" onClick={unbind}>
             解绑

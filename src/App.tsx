@@ -134,6 +134,20 @@ export default function App() {
     notify(`已加入 ${byAsset.get(asset)?.name ?? ''}`)
   }
 
+  /** 按账号里实际拥有的角色，重写图鉴的拥有状态 */
+  const syncOwnedFromAccount = useCallback(
+    (ids: number[]) => {
+      const owned = new Set<string>()
+      for (const id of ids) {
+        const c = CHARS.find((x) => Number(x.id) === id)
+        if (c) owned.add(c.asset)
+      }
+      setState((s) => ({ ...s, unowned: CHARS.filter((c) => !owned.has(c.asset)).map((c) => c.asset) }))
+      notify(`已按账号同步图鉴：拥有 ${owned.size} 名角色`)
+    },
+    [notify],
+  )
+
   const setAllOwned = (owned: boolean) => {
     setState((s) => {
       if (!owned) return { ...s, unowned: CHARS.map((c) => c.asset) }
@@ -203,7 +217,9 @@ export default function App() {
             notify={notify}
           />
         )}
-        {tab === 'mine' && <MyCharactersView roster={CHARS} notify={notify} />}
+        {tab === 'mine' && (
+          <MyCharactersView roster={CHARS} notify={notify} onSyncOwned={syncOwnedFromAccount} />
+        )}
         {tab === 'me' && (
           <SettingsView
             version={VERSION}
