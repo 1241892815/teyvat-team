@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { iconUrl } from '../lib/assets'
-import { RESONANCE, elementMeta } from '../lib/elements'
-import type { AppState, Character, Team } from '../lib/types'
+import { RESONANCE, charElement, elementMeta } from '../lib/elements'
+import type { AppState, Character, ElementKey, Team } from '../lib/types'
 import { ElementIcon } from './ElementIcon'
 
 type Source =
@@ -22,6 +22,7 @@ interface Props {
   chars: Character[]
   byAsset: Map<string, Character>
   unowned: Set<string>
+  travelerElement: ElementKey
   state: AppState
   team: Team
   setMembers: (teamId: string, members: (string | null)[]) => void
@@ -43,6 +44,7 @@ export function TeamView({
   chars,
   byAsset,
   unowned,
+  travelerElement,
   state,
   team,
   setMembers,
@@ -182,7 +184,8 @@ export function TeamView({
     if (!asset) continue
     const c = byAsset.get(asset)
     if (!c) continue
-    counts.set(c.element, (counts.get(c.element) ?? 0) + 1)
+    const el = charElement(c, travelerElement)
+    counts.set(el, (counts.get(el) ?? 0) + 1)
   }
   const resonances = [...counts.entries()].filter(([, n]) => n >= 2).map(([el]) => el as Character['element'])
   const filled = team.members.filter(Boolean).length
@@ -223,7 +226,11 @@ export function TeamView({
                 key={i}
                 data-slot={i}
                 className={`slot${isHover ? ' hover' : ''}${c ? ' filled' : ''}`}
-                style={c ? ({ '--el': elementMeta(c.element).color } as React.CSSProperties) : undefined}
+                style={
+                  c
+                    ? ({ '--el': elementMeta(charElement(c, travelerElement)).color } as React.CSSProperties)
+                    : undefined
+                }
                 onPointerDown={(e) =>
                   beginPress(e, c ? { kind: 'slot', asset: c.asset, index: i } : { kind: 'empty', index: i })
                 }
@@ -233,7 +240,7 @@ export function TeamView({
                   <>
                     <img src={iconUrl(c)} alt={c.name} draggable={false} className={unowned.has(c.asset) ? 'dim' : ''} />
                     <span className="slot-el">
-                      <ElementIcon element={c.element} size={10} />
+                      <ElementIcon element={charElement(c, travelerElement)} size={10} />
                     </span>
                   </>
                 ) : (
@@ -272,7 +279,7 @@ export function TeamView({
             className={`rcard${unowned.has(c.asset) ? ' is-unowned' : ''}${
               team.members.includes(c.asset) ? ' in-team' : ''
             }`}
-            style={{ '--el': elementMeta(c.element).color } as React.CSSProperties}
+            style={{ '--el': elementMeta(charElement(c, travelerElement)).color } as React.CSSProperties}
             onPointerDown={(e) => beginPress(e, { kind: 'roster', asset: c.asset })}
           >
             <img src={iconUrl(c)} alt={c.name} loading="lazy" decoding="async" draggable={false} />

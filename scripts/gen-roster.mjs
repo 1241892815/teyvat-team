@@ -34,7 +34,7 @@ const WEAPON = {
 }
 
 /** 旅行者在数据源里统一叫「旅行者」，这里按形象区分 */
-const NAME_OVERRIDE = { PlayerBoy: '空', PlayerGirl: '荧' }
+const NAME_OVERRIDE = { PlayerBoy: '旅行者·空', PlayerGirl: '旅行者·荧' }
 
 async function loadSource() {
   const cache = path.join(TMP, 'yatta.json')
@@ -52,9 +52,16 @@ const items = await loadSource()
 const byAsset = new Map()
 const skipped = []
 
+// 「10000005-anemo」这类是旅行者按元素拆分的条目：同一形象只留一条，
+// 元素在 App 里由用户切换，所以这里取最早的那条当基准
+const travelers = new Map()
+
 for (const [key, c] of Object.entries(items)) {
-  // "10000007-geo" 这类是旅行者切换元素后的变体，图鉴里只保留本体
-  if (String(key).includes('-')) {
+  const variant = /^(\d+)-/.exec(String(key))
+  if (variant) {
+    const base = variant[1]
+    const prev = travelers.get(base)
+    if (!prev || (c.release ?? 0) < (prev.c.release ?? 0)) travelers.set(base, { key, c })
     skipped.push({ id: key, reason: 'traveler variant' })
     continue
   }
@@ -85,6 +92,28 @@ for (const [key, c] of Object.entries(items)) {
     icon: `UI_AvatarIcon_${asset}`,
     splash: `UI_Gacha_AvatarImg_${asset}`,
     release: c.release ?? 0,
+  })
+}
+
+for (const [base, { c }] of travelers) {
+  const icon = c.icon
+  if (!icon || !icon.startsWith('UI_AvatarIcon_')) {
+    skipped.push({ id: base, reason: 'traveler without icon' })
+    continue
+  }
+  const asset = icon.replace('UI_AvatarIcon_', '')
+  if (byAsset.has(asset)) continue
+  byAsset.set(asset, {
+    id: base,
+    name: NAME_OVERRIDE[asset] || c.name,
+    asset,
+    element: ELEMENT[c.element] || 'anemo',
+    weapon: WEAPON[c.weaponType] || '单手剑',
+    rarity: c.rank === 4 ? 4 : 5,
+    icon,
+    splash: `UI_Gacha_AvatarImg_${asset}`,
+    release: c.release ?? 0,
+    special: 'traveler',
   })
 }
 

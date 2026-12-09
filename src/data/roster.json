@@ -44,6 +44,30 @@
   "release": 1790024400
  },
  {
+  "id": "10000118",
+  "name": "奇偶·女性",
+  "asset": "MannequinGirl",
+  "element": "anemo",
+  "weapon": "单手剑",
+  "rarity": 5,
+  "icon": "UI_AvatarIcon_MannequinGirl",
+  "splash": "UI_Gacha_AvatarImg_MannequinGirl",
+  "release": 1790000001,
+  "special": "manekin"
+ },
+ {
+  "id": "10000117",
+  "name": "奇偶·男性",
+  "asset": "MannequinBoy",
+  "element": "anemo",
+  "weapon": "单手剑",
+  "rarity": 5,
+  "icon": "UI_AvatarIcon_MannequinBoy",
+  "splash": "UI_Gacha_AvatarImg_MannequinBoy",
+  "release": 1790000000,
+  "special": "manekin"
+ },
+ {
   "id": "10000148",
   "name": "阿罗夏",
   "asset": "Alyosha",
@@ -1122,6 +1146,18 @@
   "release": 1601244000
  },
  {
+  "id": "10000005",
+  "name": "旅行者·空",
+  "asset": "PlayerBoy",
+  "element": "anemo",
+  "weapon": "单手剑",
+  "rarity": 5,
+  "icon": "UI_AvatarIcon_PlayerBoy",
+  "splash": "UI_Gacha_AvatarImg_PlayerBoy",
+  "release": 1601244000,
+  "special": "traveler"
+ },
+ {
   "id": "10000006",
   "name": "丽莎",
   "asset": "Lisa",
@@ -1131,6 +1167,18 @@
   "icon": "UI_AvatarIcon_Lisa",
   "splash": "UI_Gacha_AvatarImg_Lisa",
   "release": 1601244000
+ },
+ {
+  "id": "10000007",
+  "name": "旅行者·荧",
+  "asset": "PlayerGirl",
+  "element": "anemo",
+  "weapon": "单手剑",
+  "rarity": 5,
+  "icon": "UI_AvatarIcon_PlayerGirl",
+  "splash": "UI_Gacha_AvatarImg_PlayerGirl",
+  "release": 1601244000,
+  "special": "traveler"
  },
  {
   "id": "10000014",

@@ -18,6 +18,12 @@ export interface Character {
   icon: string
   splash: string
   release: number
+  /**
+   * 特殊角色：
+   * - traveler 旅行者，元素可在 7 种之间切换
+   * - manekin 奇偶，元素跟随旅行者
+   */
+  special?: 'traveler' | 'manekin'
 }
 
 export interface Team {
@@ -36,4 +42,6 @@ export interface AppState {
   autoCheckUpdate: boolean
   /** 自更新用的 GitHub 仓库，形如 owner/repo */
   updateRepo: string
+  /** 旅行者当前元素（奇偶跟随） */
+  travelerElement: ElementKey
 }

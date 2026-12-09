@@ -1,16 +1,25 @@
 import { useMemo, useState } from 'react'
-import { ELEMENTS } from '../lib/elements'
+import { ELEMENTS, charElement } from '../lib/elements'
 import type { Character, ElementKey } from '../lib/types'
 import { CharacterCard } from './CharacterCard'
 
 interface Props {
   chars: Character[]
   unowned: Set<string>
+  travelerElement: ElementKey
   onToggle: (asset: string) => void
   onOpen: (c: Character) => void
+  onPickElement: () => void
 }
 
-export function DexView({ chars, unowned, onToggle, onOpen }: Props) {
+export function DexView({
+  chars,
+  unowned,
+  travelerElement,
+  onToggle,
+  onOpen,
+  onPickElement,
+}: Props) {
   const [query, setQuery] = useState('')
   const [element, setElement] = useState<ElementKey | 'all'>('all')
   const [rarity, setRarity] = useState<0 | 4 | 5>(0)
@@ -19,13 +28,13 @@ export function DexView({ chars, unowned, onToggle, onOpen }: Props) {
   const list = useMemo(() => {
     const q = query.trim()
     return chars.filter((c) => {
-      if (element !== 'all' && c.element !== element) return false
+      if (element !== 'all' && charElement(c, travelerElement) !== element) return false
       if (rarity && c.rarity !== rarity) return false
       if (onlyMissing && !unowned.has(c.asset)) return false
       if (q && !c.name.includes(q)) return false
       return true
     })
-  }, [chars, query, element, rarity, onlyMissing, unowned])
+  }, [chars, query, element, rarity, onlyMissing, unowned, travelerElement])
 
   const ownedCount = chars.length - chars.filter((c) => unowned.has(c.asset)).length
 
@@ -91,7 +100,7 @@ export function DexView({ chars, unowned, onToggle, onOpen }: Props) {
 
         <div className="dex-stat">
           共 {chars.length} 名 · 已拥有 {ownedCount} · 未拥有 {chars.length - ownedCount}
-          <span className="dex-tip">点按标记拥有状态 · 长按看立绘</span>
+          <span className="dex-tip">点按标记拥有 · 长按看立绘 · 双击旅行者换元素</span>
         </div>
       </div>
 
@@ -100,9 +109,11 @@ export function DexView({ chars, unowned, onToggle, onOpen }: Props) {
           <CharacterCard
             key={c.asset}
             c={c}
+            element={charElement(c, travelerElement)}
             owned={!unowned.has(c.asset)}
             onToggle={() => onToggle(c.asset)}
             onOpen={() => onOpen(c)}
+            onPickElement={c.special === 'traveler' ? onPickElement : undefined}
           />
         ))}
       </div>

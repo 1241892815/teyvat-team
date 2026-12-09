@@ -2,12 +2,20 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import rosterJson from './data/roster.json'
 import { DexView } from './components/DexView'
 import { DetailSheet } from './components/DetailSheet'
+import { ElementPicker } from './components/ElementPicker'
 import { SettingsView } from './components/SettingsView'
 import { TeamEditSheet } from './components/TeamEditSheet'
 import { TeamView } from './components/TeamView'
+import { charElement } from './lib/elements'
 import { loadState, makeTeam, saveState } from './lib/store'
-import type { AppState, Character, Team } from './lib/types'
-import { compareVersion, fetchLatestRelease, isNativeApp, nativeVersion, type ReleaseInfo } from './lib/updater'
+import type { AppState, Character, ElementKey } from './lib/types'
+import {
+  compareVersion,
+  fetchLatestRelease,
+  isNativeApp,
+  nativeVersion,
+  type ReleaseInfo,
+} from './lib/updater'
 
 const CHARS = rosterJson as unknown as Character[]
 const VERSION = __APP_VERSION__
@@ -19,6 +27,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('dex')
   const [detail, setDetail] = useState<Character | null>(null)
   const [editingTeam, setEditingTeam] = useState(false)
+  const [pickingElement, setPickingElement] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [update, setUpdate] = useState<ReleaseInfo | null>(null)
   const toastTimer = useRef(0)
@@ -126,8 +135,17 @@ export default function App() {
       unowned: [],
       teams: [fresh],
       activeTeamId: fresh.id,
+      travelerElement: 'anemo',
     }))
   }
+
+  const pickElement = (el: ElementKey) => {
+    setState((s) => ({ ...s, travelerElement: el }))
+    setPickingElement(false)
+    notify('旅行者元素已切换')
+  }
+
+  const openDetail = useCallback((c: Character) => setDetail(c), [])
 
   return (
     <div className="app">
@@ -141,13 +159,21 @@ export default function App() {
 
       <main className="app-main">
         {tab === 'dex' && (
-          <DexView chars={CHARS} unowned={unowned} onToggle={toggleOwned} onOpen={setDetail} />
+          <DexView
+            chars={CHARS}
+            unowned={unowned}
+            travelerElement={state.travelerElement}
+            onToggle={toggleOwned}
+            onOpen={openDetail}
+            onPickElement={() => setPickingElement(true)}
+          />
         )}
         {tab === 'team' && (
           <TeamView
             chars={CHARS}
             byAsset={byAsset}
             unowned={unowned}
+            travelerElement={state.travelerElement}
             state={state}
             team={team}
             setMembers={setMembers}
@@ -206,14 +232,24 @@ export default function App() {
       {detail && (
         <DetailSheet
           c={detail}
+          element={charElement(detail, state.travelerElement)}
           owned={!unowned.has(detail.asset)}
           onToggle={() => toggleOwned(detail.asset)}
           onClose={() => setDetail(null)}
+          onPickElement={detail.special === 'traveler' ? () => setPickingElement(true) : undefined}
           onAddToTeam={() => {
             placeInTeam(detail.asset)
             setDetail(null)
             setTab('team')
           }}
+        />
+      )}
+
+      {pickingElement && (
+        <ElementPicker
+          current={state.travelerElement}
+          onPick={pickElement}
+          onClose={() => setPickingElement(false)}
         />
       )}
 
@@ -251,5 +287,3 @@ function TabButton({
     </button>
   )
 }
-
-export type { Team }

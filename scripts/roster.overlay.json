@@ -1,0 +1,26 @@
+[
+  {
+    "id": "10000117",
+    "name": "奇偶·男性",
+    "asset": "MannequinBoy",
+    "element": "anemo",
+    "weapon": "单手剑",
+    "rarity": 5,
+    "icon": "UI_AvatarIcon_MannequinBoy",
+    "splash": "UI_Gacha_AvatarImg_MannequinBoy",
+    "release": 1790000000,
+    "special": "manekin"
+  },
+  {
+    "id": "10000118",
+    "name": "奇偶·女性",
+    "asset": "MannequinGirl",
+    "element": "anemo",
+    "weapon": "单手剑",
+    "rarity": 5,
+    "icon": "UI_AvatarIcon_MannequinGirl",
+    "splash": "UI_Gacha_AvatarImg_MannequinGirl",
+    "release": 1790000001,
+    "special": "manekin"
+  }
+]

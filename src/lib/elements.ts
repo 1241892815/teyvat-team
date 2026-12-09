@@ -1,4 +1,4 @@
-import type { ElementKey } from './types'
+import type { Character, ElementKey } from './types'
 
 export interface ElementMeta {
   key: ElementKey
@@ -22,6 +22,11 @@ const map = new Map(ELEMENTS.map((e) => [e.key, e]))
 
 export function elementMeta(key: ElementKey): ElementMeta {
   return map.get(key) ?? { key, name: '?', color: '#cccccc', rgb: '204, 204, 204' }
+}
+
+/** 角色的实际元素：旅行者用当前选择的元素，奇偶跟随旅行者 */
+export function charElement(c: Character, travelerElement: ElementKey): ElementKey {
+  return c.special ? travelerElement : c.element
 }
 
 /** 元素共鸣：凑齐两名同元素角色时生效 */

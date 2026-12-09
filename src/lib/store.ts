@@ -1,4 +1,5 @@
-import type { AppState, Team } from './types'
+import { ELEMENTS } from './elements'
+import type { AppState, ElementKey, Team } from './types'
 
 const KEY = 'teyvat-team/v1'
 
@@ -19,7 +20,13 @@ export function defaultState(): AppState {
     activeTeamId: team.id,
     autoCheckUpdate: true,
     updateRepo: (import.meta.env.VITE_APP_REPO as string | undefined) ?? '',
+    travelerElement: 'anemo',
   }
+}
+
+function parseElement(value: unknown): ElementKey {
+  const found = ELEMENTS.find((e) => e.key === value)
+  return found ? found.key : 'anemo'
 }
 
 export function loadState(): AppState {
@@ -43,6 +50,7 @@ export function loadState(): AppState {
       activeTeamId,
       autoCheckUpdate: parsed.autoCheckUpdate ?? true,
       updateRepo: parsed.updateRepo ?? base.updateRepo,
+      travelerElement: parseElement(parsed.travelerElement),
     }
   } catch {
     return base
