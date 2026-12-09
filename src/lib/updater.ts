@@ -5,6 +5,7 @@ export interface UpdaterPlugin {
   canInstall(): Promise<{ granted: boolean }>
   openInstallSettings(): Promise<void>
   openUrl(options: { url: string }): Promise<void>
+  installCached(): Promise<{ method: string }>
   downloadAndInstall(options: {
     url: string
     fileName?: string
@@ -171,6 +172,13 @@ export async function downloadAndInstall(
   } finally {
     handle?.remove()
   }
+}
+
+/** 重试安装上次下载的包，返回走的是哪条安装通道 */
+export async function retryInstallCached(): Promise<string> {
+  if (!isNativeApp()) throw new Error('只有 App 里能用')
+  const res = await Updater.installCached()
+  return res?.method ?? ''
 }
 
 export function formatSize(bytes: number): string {

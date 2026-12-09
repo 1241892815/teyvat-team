@@ -95,6 +95,31 @@ public class UpdaterPlugin extends Plugin {
         }
     }
 
+    /** 重新安装上一次下载好的包（用来单独验证安装通道，不用再下一遍） */
+    @PluginMethod
+    public void installCached(final PluginCall call) {
+        final Context ctx = getContext();
+        File dir = new File(ctx.getCacheDir(), "updates");
+        File[] files = dir.listFiles((d, name) -> name.toLowerCase().endsWith(".apk"));
+        if (files == null || files.length == 0) {
+            call.reject("没有找到已下载的安装包，请先点一次「更新」下载");
+            return;
+        }
+        File newest = files[0];
+        for (File f : files) {
+            if (f.lastModified() > newest.lastModified()) newest = f;
+        }
+        JSObject ret = new JSObject();
+        try {
+            installViaSession(ctx, newest);
+            ret.put("method", "session");
+        } catch (Exception e) {
+            installWithIntent(ctx, newest);
+            ret.put("method", "intent-fallback|" + e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void downloadAndInstall(final PluginCall call) {
         final String url = call.getString("url");

@@ -9,6 +9,7 @@ import {
   isNativeApp,
   openInBrowser,
   openInstallSettings,
+  retryInstallCached,
   type ReleaseInfo,
 } from '../lib/updater'
 
@@ -141,6 +142,25 @@ export function SettingsView({
         {failed && release && (
           <button className="btn wide" onClick={() => openInBrowser(release.apkUrl)}>
             改用浏览器下载这一版
+          </button>
+        )}
+        {native && (
+          <button
+            className="btn wide"
+            onClick={async () => {
+              try {
+                const method = await retryInstallCached()
+                setStatus(
+                  method.startsWith('intent-fallback')
+                    ? `系统会话安装失败：${method.split('|')[1] ?? ''}`
+                    : '已用系统会话唤起安装，请在弹窗里确认',
+                )
+              } catch (e) {
+                setStatus((e as Error).message)
+              }
+            }}
+          >
+            重试安装（用已下载的包）
           </button>
         )}
         {status && <p className="status">{status}</p>}
