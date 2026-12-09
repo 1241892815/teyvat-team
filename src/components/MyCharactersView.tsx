@@ -76,9 +76,11 @@ interface Props {
   notify: (msg: string) => void
   /** 用账号里实际拥有的角色，重写图鉴的拥有状态 */
   onSyncOwned: (ids: number[]) => void
+  /** 旅行者显示为空还是荧 */
+  travelerGender: 'boy' | 'girl'
 }
 
-export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
+export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }: Props) {
   const syncOnNextLoad = useRef(false)
   const [binding, setBinding] = useState<AccountBinding | null>(() => loadAccount())
   const [cookieInput, setCookieInput] = useState('')
@@ -101,11 +103,15 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   const [diagnostics, setDiagnostics] = useState<ProbeResult[]>([])
 
   const byId = new Map(roster.map((c) => [Number(c.id), c]))
+  // 旅行者在数据里只有一条记录，显示哪张卡由性别设置决定
+  const travelerId = travelerGender === 'boy' ? 10000005 : 10000007
+  const isTravelerId = (id: number) => id === 10000005 || id === 10000007
+  const localOf = (id: number) => byId.get(isTravelerId(id) ? travelerId : id)
 
   const avatarUrl = (a: AvatarSummary): string => {
     const fromApi = (a as { image?: string }).image
     if (fromApi) return `https://enka.network/ui/${fromApi}.png`
-    const local = byId.get(a.id)
+    const local = localOf(a.id)
     return local ? `https://enka.network/ui/${local.icon}.png` : ''
   }
 
@@ -115,13 +121,13 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
       setError('')
       try {
         if (b.mode === 'import') {
-          const stored = loadImported()
+          const stored = await loadImported()
           if (!stored || stored.characters.length === 0) {
             throw new Error('还没有导入过角色数据，点上面的按钮选一个 JSON 文件')
           }
           const map: Record<number, CharacterDetail> = {}
           for (const c of stored.characters) {
-            map[c.id] = { ...c, name: c.name || byId.get(c.id)?.name || `#${c.id}` }
+            map[c.id] = { ...c, name: localOf(c.id)?.name || c.name || `#${c.id}` }
           }
           setAvatars(
             stored.characters.map((c) => ({
@@ -269,12 +275,12 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         ...c,
         name: c.name || byId.get(c.id)?.name || `#${c.id}`,
       }))
-      saveImported({ characters: fixed, weapons, artifacts, achievements, uid })
+      await saveImported({ characters: fixed, weapons, artifacts, achievements, uid })
       setBundle({ weapons, artifacts, achievements })
       const next: AccountBinding = {
         mode: 'import',
         cookie: '',
-        uid: '',
+        uid: uid || '',
         server: '',
         nickname: `导入 ${fixed.length} 名`,
         updatedAt: Date.now(),
@@ -658,7 +664,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
           <div className="my-grid">
             {avatars.map((a) => {
               const d = details[a.id]
-              const local = byId.get(a.id)
+              const local = localOf(a.id)
               return (
                 <div
                   key={a.id}
@@ -666,7 +672,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
                   onClick={() =>
                     setSelected(
                       d
-                        ? { ...d, name: d.name || local?.name || String(a.id) }
+                        ? { ...d, name: local?.name || d.name || String(a.id) }
                         : { ...a, name: local?.name ?? String(a.id) },
                     )
                   }
@@ -735,7 +741,9 @@ function MyCharSheet({
               {typeof detail.actived_constellation_num === 'number' && (
                 <span>命座 {detail.actived_constellation_num}</span>
               )}
-              {typeof detail.fetter === 'number' && <span>好感 {detail.fetter}</span>}
+              {typeof detail.fetter === 'number' && detail.fetter > 0 && (
+                <span>好感 {detail.fetter}</span>
+              )}
             </div>
           </div>
           <button className="detail-close" onClick={onClose} aria-label="关闭">
@@ -773,26 +781,25 @@ function MyCharSheet({
           {pieces.length > 0 && (
             <section>
               <h4>圣遗物</h4>
-              <div className="relic-row head">
-                <span>部位</span>
-                <span>主词条</span>
-                <span>评分</span>
-              </div>
               {pieces.map((p) => {
                 const score = artifactScore(p)
                 return (
-                  <div className="relic-row" key={`${p.pos}-${p.name}`}>
-                    <span className="relic-slot">{slotName(p.pos)}</span>
-                    <span className="relic-main">
-                      {p.setName ?? p.name}
-                      <em>
-                        +{p.level} · {propName(p.mainPropId)}
-                      </em>
-                    </span>
-                    <span className={`relic-score ${score.tone}`}>
-                      {score.cv.toFixed(1)}
-                      <em>{score.label}</em>
-                    </span>
+                  <div className="relic-card" key={`${p.pos}-${p.name}`}>
+                    <div className="relic-card-head">
+                      <span className="relic-slot">{slotName(p.pos)}</span>
+                      <b>{p.setName ?? p.name}</b>
+                      <span className={`relic-grade ${score.tone}`}>{p.grade ?? score.label}</span>
+                    </div>
+                    <div className="relic-sub">
+                      主词条 {propName(p.mainPropId)} · +{p.level} · 评分 {score.cv.toFixed(1)}
+                    </div>
+                    {(p.appendPropIdList ?? []).map((s, i) => (
+                      <div className="relic-line" key={i}>
+                        <span>{s.appendPropId}</span>
+                        <b>{s.statValue.toFixed(1)}</b>
+                        {s.rolls ? <em>×{s.rolls}</em> : null}
+                      </div>
+                    ))}
                   </div>
                 )
               })}

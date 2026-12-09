@@ -44,4 +44,6 @@ export interface AppState {
   updateRepo: string
   /** 旅行者当前元素（奇偶跟随） */
   travelerElement: ElementKey
+  /** 旅行者性别（空 / 荧），只影响显示哪一张卡 */
+  travelerGender: 'boy' | 'girl'
 }

@@ -471,6 +471,8 @@ export async function fetchCharacterList(
 export interface ReliquaryProp {
   appendPropId: string
   statValue: number
+  /** 这条副词条强化了几次（GOOD 的 rolls 长度） */
+  rolls?: number
 }
 
 export interface Reliquary {
@@ -483,6 +485,9 @@ export interface Reliquary {
   appendPropIdList?: ReliquaryProp[]
   setName?: string
   icon?: string
+  /** 暴击价值与评级（导入数据时算好） */
+  cv?: number
+  grade?: string
 }
 
 export interface Weapon {

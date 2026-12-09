@@ -218,7 +218,12 @@ export default function App() {
           />
         )}
         {tab === 'mine' && (
-          <MyCharactersView roster={CHARS} notify={notify} onSyncOwned={syncOwnedFromAccount} />
+          <MyCharactersView
+            roster={CHARS}
+            notify={notify}
+            onSyncOwned={syncOwnedFromAccount}
+            travelerGender={state.travelerGender}
+          />
         )}
         {tab === 'me' && (
           <SettingsView

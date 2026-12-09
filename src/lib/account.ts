@@ -17,7 +17,8 @@ export function loadAccount(): AccountBinding | null {
     const raw = localStorage.getItem(KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as AccountBinding
-    if (!parsed.uid) return null
+    // 导入模式没有 UID 也要能恢复
+    if (!parsed.uid && parsed.mode !== 'import') return null
     if (parsed.mode !== 'uid' && parsed.mode !== 'import' && !parsed.cookie) return null
     return parsed
   } catch {

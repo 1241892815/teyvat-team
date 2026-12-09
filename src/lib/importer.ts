@@ -1,4 +1,5 @@
 import gearRaw from '../data/gear.json'
+import { idbGet, idbSet } from './idb'
 import type { CharacterDetail as HoyolabDetail, Reliquary, Weapon } from './hoyolab'
 import type { Character } from './types'
 
@@ -108,17 +109,32 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-export function saveImported(bundle: ImportBundle): void {
+const IDB_KEY = 'import-bundle'
+const LS_KEY = 'teyvat-team/import/v2'
+
+export async function saveImported(bundle: ImportBundle): Promise<void> {
+  const payload = { at: Date.now(), ...bundle }
   try {
-    localStorage.setItem('teyvat-team/import/v2', JSON.stringify({ at: Date.now(), ...bundle }))
+    await idbSet(IDB_KEY, payload)
   } catch {
-    // ignore
+    // IndexedDB 用不了时退回 localStorage
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(payload))
+    } catch {
+      // ignore
+    }
   }
 }
 
-export function loadImported(): (ImportBundle & { at: number }) | null {
+export async function loadImported(): Promise<(ImportBundle & { at: number }) | null> {
   try {
-    const raw = localStorage.getItem('teyvat-team/import/v2')
+    const fromIdb = await idbGet<ImportBundle & { at: number }>(IDB_KEY)
+    if (fromIdb) return fromIdb
+  } catch {
+    // ignore
+  }
+  try {
+    const raw = localStorage.getItem(LS_KEY)
     if (!raw) return null
     return JSON.parse(raw) as ImportBundle & { at: number }
   } catch {
@@ -138,26 +154,52 @@ function buildWeapon(list: Raw[], location: string): Weapon | undefined {
   }
 }
 
+function critValueOf(substats: Raw[]): number {
+  let cv = 0
+  for (const s of substats) {
+    const key = asString(s.key).toLowerCase()
+    const value = asNumber(s.value)
+    if (key === 'critrate_') cv += value * 2
+    else if (key === 'critdmg_') cv += value
+  }
+  return Math.round(cv * 10) / 10
+}
+
+/** 小黑盒那套字母评级 */
+function gradeOf(cv: number): string {
+  if (cv >= 45) return 'SS'
+  if (cv >= 40) return 'S'
+  if (cv >= 30) return 'A'
+  if (cv >= 20) return 'B'
+  return 'C'
+}
+
+function reliquaryFrom(a: Raw, index: number): Reliquary {
+  const setKey = asString(a.setKey)
+  const setName = gear.artifacts[norm(setKey)] ?? prettify(setKey)
+  const substats = Array.isArray(a.substats) ? (a.substats as Raw[]) : []
+  const cv = critValueOf(substats)
+  return {
+    name: setName,
+    setName,
+    level: asNumber(a.level),
+    rarity: asNumber(a.rarity, 5),
+    pos: SLOT_ORDER[asString(a.slotKey)] ?? index + 1,
+    mainPropId: statName(a.mainStatKey),
+    cv,
+    grade: gradeOf(cv),
+    appendPropIdList: substats.map((s) => ({
+      appendPropId: statName(s.key),
+      statValue: asNumber(s.value),
+      rolls: Array.isArray(s.rolls) ? (s.rolls as unknown[]).length : 0,
+    })),
+  }
+}
+
 function buildArtifacts(list: Raw[], location: string): Reliquary[] {
   return list
     .filter((a) => asString(a.location) === location)
-    .map((a, index) => {
-      const setKey = asString(a.setKey)
-      const setName = gear.artifacts[norm(setKey)] ?? prettify(setKey)
-      const substats = Array.isArray(a.substats) ? (a.substats as Raw[]) : []
-      return {
-        name: setName,
-        setName,
-        level: asNumber(a.level),
-        rarity: asNumber(a.rarity, 5),
-        pos: SLOT_ORDER[asString(a.slotKey)] ?? index + 1,
-        mainPropId: statName(a.mainStatKey),
-        appendPropIdList: substats.map((s) => ({
-          appendPropId: statName(s.key),
-          statValue: asNumber(s.value),
-        })),
-      }
-    })
+    .map((a, index) => reliquaryFrom(a, index))
 }
 
 function buildWeaponList(list: Raw[]): ImportedWeapon[] {

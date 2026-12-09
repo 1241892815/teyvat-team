@@ -21,6 +21,7 @@ export function defaultState(): AppState {
     autoCheckUpdate: true,
     updateRepo: (import.meta.env.VITE_APP_REPO as string | undefined) ?? '',
     travelerElement: 'anemo',
+    travelerGender: 'girl',
   }
 }
 
@@ -51,6 +52,7 @@ export function loadState(): AppState {
       autoCheckUpdate: parsed.autoCheckUpdate ?? true,
       updateRepo: parsed.updateRepo ?? base.updateRepo,
       travelerElement: parseElement(parsed.travelerElement),
+      travelerGender: parsed.travelerGender === 'boy' ? 'boy' : 'girl',
     }
   } catch {
     return base
