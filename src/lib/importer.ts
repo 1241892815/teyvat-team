@@ -1,11 +1,11 @@
+import gearRaw from '../data/gear.json'
 import type { CharacterDetail as HoyolabDetail, Reliquary, Weapon } from './hoyolab'
 import type { Character } from './types'
 
 /**
- * 导入角色数据（JSON）。支持两种来源：
- * 1) 胡桃工具箱 / Genshin Optimizer 的 GOOD 格式
- * 2) 我们自己定义的简化格式（见文档）
- * 解析不出来时给出字段提示，方便继续对齐。
+ * 导入角色数据。支持：
+ * - GOOD v3（GGScanner / Genshin Optimizer 导出，装备在顶层 weapons/artifacts，用 location 归属）
+ * - 简化格式（角色对象里直接带 weapon/artifacts，或只有 id + level）
  */
 
 export interface ImportResult {
@@ -15,126 +15,80 @@ export interface ImportResult {
 
 type Raw = Record<string, unknown>
 
-const AVATAR_MIN = 10000000
-const AVATAR_MAX = 10002000
+interface Gear {
+  characters: Record<string, { id: number; name: string }>
+  weapons: Record<string, string>
+  artifacts: Record<string, string>
+}
+const gear = gearRaw as Gear
 
-function asNumber(v: unknown, fallback = 0): number {
-  const n = Number(v)
+const SLOT_ORDER: Record<string, number> = { flower: 1, plume: 2, sands: 3, goblet: 4, circlet: 5 }
+
+const STAT_NAMES: Record<string, string> = {
+  hp: '生命值',
+  hp_: '生命值',
+  atk: '攻击力',
+  atk_: '攻击力',
+  def: '防御力',
+  def_: '防御力',
+  elemas: '元素精通',
+  enerrech_: '元素充能',
+  critrate_: '暴击率',
+  critdmg_: '暴击伤害',
+  heal_: '治疗加成',
+  physdmg_: '物理伤害',
+  anemo_dmg_: '风元素伤害',
+  geo_dmg_: '岩元素伤害',
+  electro_dmg_: '雷元素伤害',
+  hydro_dmg_: '水元素伤害',
+  pyro_dmg_: '火元素伤害',
+  cryo_dmg_: '冰元素伤害',
+  dendro_dmg_: '草元素伤害',
+}
+
+const ELEMENTS: Record<string, string> = {
+  pyro: 'pyro',
+  hydro: 'hydro',
+  anemo: 'anemo',
+  electro: 'electro',
+  dendro: 'dendro',
+  cryo: 'cryo',
+  geo: 'geo',
+}
+
+function norm(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+function prettify(value: string): string {
+  return value.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
+}
+
+function statName(key: unknown): string {
+  const raw = String(key ?? '')
+  return (STAT_NAMES[raw.toLowerCase()] ?? raw) || '—'
+}
+
+function asNumber(value: unknown, fallback = 0): number {
+  const n = Number(value)
   return Number.isFinite(n) ? n : fallback
 }
 
-function asString(v: unknown): string {
-  return typeof v === 'string' ? v : ''
+function asString(value: unknown): string {
+  return typeof value === 'string' ? value : ''
 }
-
-/** 从任意层级里找「像角色」的对象数组 */
-function collectCandidates(root: unknown): Raw[] {
-  const found: Raw[] = []
-  const seen = new Set<unknown>()
-
-  const visit = (node: unknown, depth: number) => {
-    if (!node || typeof node !== 'object' || depth > 6 || seen.has(node)) return
-    seen.add(node)
-    if (Array.isArray(node)) {
-      for (const item of node) visit(item, depth + 1)
-      return
-    }
-    const obj = node as Raw
-    const id =
-      asNumber(obj.id) ||
-      asNumber(obj.avatarId) ||
-      asNumber(obj.avatar_id) ||
-      asNumber(obj.avatarID)
-    const looksLikeAvatar =
-      id >= AVATAR_MIN && id <= AVATAR_MAX &&
-      ('level' in obj || 'constellation' in obj || 'key' in obj || 'artifacts' in obj || 'talent' in obj)
-    if (looksLikeAvatar) found.push(obj)
-    for (const value of Object.values(obj)) visit(value, depth + 1)
-  }
-
-  visit(root, 0)
-  return found
-}
-
-function normKey(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-/** GOOD 的 key 和游戏内资源名对不上，做几种宽松匹配 */
-function matchCharacter(roster: Character[], raw: Raw): Character | undefined {
-  const key = normKey(asString(raw.key))
-  const name = asString(raw.name)
-
-  if (name) {
-    const byName = roster.find((c) => c.name === name)
-    if (byName) return byName
-  }
-  if (!key) return undefined
-
-  const exact = roster.find((c) => normKey(c.asset) === key)
-  if (exact) return exact
-  const suffix = roster.find((c) => key.endsWith(normKey(c.asset)))
-  if (suffix) return suffix
-  const prefix = roster.find((c) => normKey(c.asset).startsWith(key))
-  return prefix
-}
-
-function parseWeapon(raw: Raw): Weapon | undefined {
-  const src = raw.weapon as Raw | undefined
-  if (!src || typeof src !== 'object') return undefined
-  const name = asString(src.name) || asString(src.key)
-  if (!name) return undefined
-  return {
-    name,
-    level: asNumber(src.level, 1),
-    rarity: asNumber(src.rarity, 5),
-    affixLevel: asNumber(src.refinement ?? src.affixLevel, 1) || undefined,
-  }
-}
-
-const SLOT_ORDER: Record<string, number> = {
-  flower: 1,
-  plume: 2,
-  sands: 3,
-  goblet: 4,
-  circlet: 5,
-}
-
-function parseArtifacts(raw: Raw): Reliquary[] {
-  const list = (raw.artifacts ?? raw.reliquaries) as unknown
-  if (!Array.isArray(list)) return []
-  return list.map((item, index) => {
-    const a = (item ?? {}) as Raw
-    const slot = asString(a.slotKey)
-    const substats = Array.isArray(a.substats) ? (a.substats as Raw[]) : []
-    return {
-      name: asString(a.setName) || asString(a.setKey) || '圣遗物',
-      setName: asString(a.setName) || asString(a.setKey) || '圣遗物',
-      level: asNumber(a.level),
-      rarity: asNumber(a.rarity, 5),
-      pos: SLOT_ORDER[slot] ?? index + 1,
-      mainPropId: asString(a.mainStatKey) || asString(a.mainPropId) || undefined,
-      appendPropIdList: substats.map((s) => ({
-        appendPropId: String(s.key ?? s.appendPropId ?? ''),
-        statValue: asNumber(s.value ?? s.statValue),
-      })),
-    }
-  })
-}
-
-const STORE_KEY = 'teyvat-team/import/v1'
 
 export function saveImported(characters: HoyolabDetail[]): void {
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify({ at: Date.now(), characters }))
+    localStorage.setItem('teyvat-team/import/v1', JSON.stringify({ at: Date.now(), characters }))
   } catch {
-    // 存不下就算了
+    // ignore
   }
 }
 
 export function loadImported(): { at: number; characters: HoyolabDetail[] } | null {
   try {
-    const raw = localStorage.getItem(STORE_KEY)
+    const raw = localStorage.getItem('teyvat-team/import/v1')
     if (!raw) return null
     return JSON.parse(raw) as { at: number; characters: HoyolabDetail[] }
   } catch {
@@ -142,8 +96,41 @@ export function loadImported(): { at: number; characters: HoyolabDetail[] } | nu
   }
 }
 
+function buildWeapon(list: Raw[], location: string): Weapon | undefined {
+  const item = list.find((w) => asString(w.location) === location)
+  if (!item) return undefined
+  const key = asString(item.key)
+  return {
+    name: gear.weapons[norm(key)] ?? prettify(key),
+    level: asNumber(item.level, 1),
+    rarity: asNumber(item.rarity, 5),
+    affixLevel: asNumber(item.refinement, 1) || undefined,
+  }
+}
+
+function buildArtifacts(list: Raw[], location: string): Reliquary[] {
+  return list
+    .filter((a) => asString(a.location) === location)
+    .map((a, index) => {
+      const setKey = asString(a.setKey)
+      const setName = gear.artifacts[norm(setKey)] ?? prettify(setKey)
+      const substats = Array.isArray(a.substats) ? (a.substats as Raw[]) : []
+      return {
+        name: setName,
+        setName,
+        level: asNumber(a.level),
+        rarity: asNumber(a.rarity, 5),
+        pos: SLOT_ORDER[asString(a.slotKey)] ?? index + 1,
+        mainPropId: statName(a.mainStatKey),
+        appendPropIdList: substats.map((s) => ({
+          appendPropId: statName(s.key),
+          statValue: asNumber(s.value),
+        })),
+      }
+    })
+}
+
 export function parseImportFile(text: string, roster: Character[]): ImportResult {
-  const warnings: string[] = []
   let json: unknown
   try {
     json = JSON.parse(text)
@@ -151,53 +138,84 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
     throw new Error('这不是一个合法的 JSON 文件')
   }
 
-  const root = json as Raw
-  const format = asString(root.format || root.source)
-  const candidates = collectCandidates(json)
-
-  // GOOD 里角色在 root.characters；也支持自带 id 的简化格式
-  const list: Raw[] = Array.isArray(root.characters) ? (root.characters as Raw[]) : candidates
-  if (list.length === 0) {
-    const keys = Object.keys(root).slice(0, 8).join(', ')
-    throw new Error(`没在里面找到角色数据。文件顶层字段是：${keys || '（空）'}，把这段发我可以继续适配`)
+  const root = (json ?? {}) as Raw
+  const charList = Array.isArray(root.characters) ? (root.characters as Raw[]) : []
+  if (charList.length === 0) {
+    const keys = Object.keys(root).slice(0, 10).join(', ')
+    throw new Error(`文件里没有 characters 字段。顶层是：${keys || '（空）'}，把这段发我可以继续适配`)
   }
 
+  const weapons = Array.isArray(root.weapons) ? (root.weapons as Raw[]) : []
+  const artifacts = Array.isArray(root.artifacts) ? (root.artifacts as Raw[]) : []
+  const warnings: string[] = []
   const characters: HoyolabDetail[] = []
-  let unmatched = 0
 
-  for (const item of list) {
-    const matched = matchCharacter(roster, item)
-    const id = asNumber(item.id ?? item.avatarId ?? item.avatar_id) || (matched ? Number(matched.id) : 0)
-    if (!id && !matched) {
-      unmatched++
-      continue
-    }
-    const talentRaw = (item.talent ?? {}) as Raw
-    const talents = asNumber(talentRaw.auto) || asNumber(talentRaw.skill) || asNumber(talentRaw.burst)
-      ? [asNumber(talentRaw.auto), asNumber(talentRaw.skill), asNumber(talentRaw.burst)]
-      : Array.isArray(item.talents)
-        ? (item.talents as unknown[]).map((t) => asNumber(t))
-        : []
+  for (const entry of charList) {
+    const key = asString(entry.key)
+    const info = gear.characters[norm(key)]
+    // 旅行者在数据源里叫 Traveler，genshin-db 里是 aether/lumine，单独处理
+    const matched =
+      norm(key) === 'traveler'
+        ? roster.find((c) => c.asset === 'PlayerBoy')
+        : info
+          ? roster.find((c) => Number(c.id) === info.id)
+          : undefined
+    const id = info?.id ?? asNumber(entry.id) ?? 0
+
+    const talent = (entry.talent ?? {}) as Raw
     const skillLevelMap: Record<string, number> = {}
-    talents.forEach((t, i) => {
-      if (t > 0) skillLevelMap[String(i)] = t
+    const talents = [asNumber(talent.auto), asNumber(talent.skill), asNumber(talent.burst)]
+    talents.forEach((value, index) => {
+      if (value > 0) skillLevelMap[String(index)] = value
     })
+
+    // 简化格式里装备直接挂在角色上
+    const inlineWeapon = entry.weapon as Raw | undefined
+    const weapon =
+      buildWeapon(weapons, key) ??
+      (inlineWeapon && typeof inlineWeapon === 'object'
+        ? {
+            name: gear.weapons[norm(asString(inlineWeapon.key))] ?? prettify(asString(inlineWeapon.key)),
+            level: asNumber(inlineWeapon.level, 1),
+            rarity: asNumber(inlineWeapon.rarity, 5),
+            affixLevel: asNumber(inlineWeapon.refinement, 1) || undefined,
+          }
+        : undefined)
+
+    const inlineArtifacts = Array.isArray(entry.artifacts) ? (entry.artifacts as Raw[]) : []
+    const reliquaries =
+      buildArtifacts(artifacts, key).length > 0 ? buildArtifacts(artifacts, key) : inlineArtifacts.map((a, i) => {
+        const setKey = asString(a.setKey)
+        const setName = gear.artifacts[norm(setKey)] ?? prettify(setKey)
+        return {
+          name: setName,
+          setName,
+          level: asNumber(a.level),
+          rarity: asNumber(a.rarity, 5),
+          pos: SLOT_ORDER[asString(a.slotKey)] ?? i + 1,
+          mainPropId: statName(a.mainStatKey),
+          appendPropIdList: (Array.isArray(a.substats) ? (a.substats as Raw[]) : []).map((s) => ({
+            appendPropId: statName(s.key),
+            statValue: asNumber(s.value),
+          })),
+        }
+      })
+
+    if (!matched) warnings.push(`未对上图鉴：${key || id}`)
 
     characters.push({
-      id: id || Number(matched?.id ?? 0),
-      name: matched?.name ?? asString(item.name) ?? '',
-      level: asNumber(item.level),
+      id,
+      name: matched?.name ?? info?.name ?? prettify(key),
+      level: asNumber(entry.level),
       rarity: (matched?.rarity ?? 5) as 4 | 5,
-      actived_constellation_num: asNumber(item.constellation ?? item.actived_constellation_num),
-      fetter: asNumber(item.fetter ?? item.friendship),
+      actived_constellation_num: asNumber(entry.constellation),
+      fetter: asNumber(entry.friendship ?? entry.fetter),
       skillLevelMap,
-      weapon: parseWeapon(item),
-      reliquaries: parseArtifacts(item),
-    })
+      weapon,
+      reliquaries,
+      element: ELEMENTS[asString(entry.element).toLowerCase()] ?? matched?.element,
+    } as HoyolabDetail)
   }
-
-  if (unmatched > 0) warnings.push(`有 ${unmatched} 条角色没对上图鉴（key 无法识别）`)
-  if (format) warnings.push(`识别到的格式：${format}`)
 
   return { characters, warnings }
 }
