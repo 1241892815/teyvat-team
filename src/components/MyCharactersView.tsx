@@ -14,6 +14,7 @@ import {
   fetchCharacterDetails,
   fetchOverview,
   fetchRoles,
+  loginWithMiyoushe,
   serverFromUid,
   type AvatarSummary,
   type CharacterDetail,
@@ -92,10 +93,10 @@ export function MyCharactersView({ roster, notify }: Props) {
     if (binding) void loadData(binding)
   }, [binding, loadData])
 
-  const bind = async () => {
-    const cookie = normalizeCookie(cookieInput)
+  const bindWithCookie = async (rawCookie: string) => {
+    const cookie = normalizeCookie(rawCookie)
     if (!cookie.includes('=')) {
-      setError('请粘贴完整的米游社 Cookie（包含 ltuid 和 ltoken）')
+      setError('没有拿到有效的登录信息，请重试或手动粘贴 Cookie')
       return
     }
     setLoading(true)
@@ -125,6 +126,16 @@ export function MyCharactersView({ roster, notify }: Props) {
     }
   }
 
+  const loginInApp = async () => {
+    setError('')
+    try {
+      const cookie = await loginWithMiyoushe()
+      await bindWithCookie(cookie)
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
   const unbind = () => {
     saveAccount(null)
     setBinding(null)
@@ -140,30 +151,41 @@ export function MyCharactersView({ roster, notify }: Props) {
         <div className="group bind-card">
           <h3>绑定米游社</h3>
           <p className="hint">
-            绑定后可以读取你账号上的角色：等级、命座、好感度、天赋、武器和圣遗物。
-            数据只在你手机上请求，Cookie 仅保存在本机。
+            登录后可以读取你账号上的角色：等级、命座、好感度、天赋、武器和圣遗物。
+            登录在 App 内置页面里完成，账号密码不经过我们的代码，只保存登录凭证在本机。
           </p>
-          <ol className="bind-steps">
-            <li>电脑浏览器打开 miyoushe.com 并登录</li>
-            <li>按 F12 → Application（应用）→ Cookies → https://www.miyoushe.com</li>
-            <li>找到 <code>ltuid_v2</code> 和 <code>ltoken_v2</code>（旧账号可能是 ltuid / ltoken）</li>
-            <li>按 <code>ltuid_v2=xxx; ltoken_v2=yyy</code> 的格式粘到下面</li>
-          </ol>
-          <textarea
-            className="cookie-input"
-            value={cookieInput}
-            onChange={(e) => setCookieInput(e.target.value)}
-            placeholder="ltuid_v2=123456789; ltoken_v2=abcdef..."
-            spellCheck={false}
-          />
-          <button className="btn primary wide" onClick={bind} disabled={loading || !cookieInput.trim()}>
-            {loading ? '读取中…' : '绑定并读取角色'}
+          <button className="btn primary wide" onClick={loginInApp} disabled={loading}>
+            {loading ? '读取中…' : '用米游社账号登录'}
           </button>
+
           {error && <p className="status error">{error}</p>}
+
+          <details className="manual">
+            <summary>手动填 Cookie（备用方式）</summary>
+            <ol className="bind-steps">
+              <li>电脑浏览器打开 miyoushe.com 并登录</li>
+              <li>按 F12 → Application（应用）→ Cookies → https://www.miyoushe.com</li>
+              <li>找到 <code>ltuid_v2</code> 和 <code>ltoken_v2</code>（旧账号可能是 ltuid / ltoken）</li>
+              <li>按 <code>ltuid_v2=xxx; ltoken_v2=yyy</code> 的格式粘到下面</li>
+            </ol>
+            <textarea
+              className="cookie-input"
+              value={cookieInput}
+              onChange={(e) => setCookieInput(e.target.value)}
+              placeholder="ltuid_v2=123456789; ltoken_v2=abcdef..."
+              spellCheck={false}
+            />
+            <button
+              className="btn wide"
+              onClick={() => void bindWithCookie(cookieInput)}
+              disabled={loading || !cookieInput.trim()}
+            >
+              用 Cookie 绑定
+            </button>
+          </details>
+
           {!isNativeApp() && (
-            <p className="hint">
-              网页版会被浏览器的跨域策略拦住，绑定功能请用 Android App。
-            </p>
+            <p className="hint">网页版会被浏览器的跨域策略拦住，登录功能请用 Android App。</p>
           )}
         </div>
         <div className="tail-space" />

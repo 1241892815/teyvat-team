@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // 自更新插件要在 super.onCreate 之前注册
         registerPlugin(UpdaterPlugin.class);
+        registerPlugin(MiyousheLoginPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

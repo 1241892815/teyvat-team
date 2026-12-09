@@ -1,4 +1,4 @@
-import { CapacitorHttp } from '@capacitor/core'
+import { CapacitorHttp, registerPlugin } from '@capacitor/core'
 import { md5 } from 'js-md5'
 import { isNativeApp } from './updater'
 
@@ -111,6 +111,20 @@ async function request<T>(
     throw new Error(`${payload.message || '请求失败'}（retcode ${payload.retcode}）`)
   }
   return payload.data
+}
+
+interface LoginBridge {
+  login(): Promise<{ cookie: string }>
+}
+
+const LoginPlugin = registerPlugin<LoginBridge>('MiyousheLogin')
+
+/** 打开 App 内置的米游社登录页，用户登录后返回 Cookie */
+export async function loginWithMiyoushe(): Promise<string> {
+  if (!isNativeApp()) throw new Error('登录功能只能在 Android App 里使用')
+  const res = await LoginPlugin.login()
+  if (!res?.cookie) throw new Error('没有读到登录信息')
+  return res.cookie
 }
 
 export interface GameRole {
