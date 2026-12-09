@@ -23,18 +23,19 @@ export function DexView({
   const [query, setQuery] = useState('')
   const [element, setElement] = useState<ElementKey | 'all'>('all')
   const [rarity, setRarity] = useState<0 | 4 | 5>(0)
-  const [onlyMissing, setOnlyMissing] = useState(false)
+  const [ownedFilter, setOwnedFilter] = useState<'all' | 'owned' | 'missing'>('all')
 
   const list = useMemo(() => {
     const q = query.trim()
     return chars.filter((c) => {
       if (element !== 'all' && charElement(c, travelerElement) !== element) return false
       if (rarity && c.rarity !== rarity) return false
-      if (onlyMissing && !unowned.has(c.asset)) return false
+      if (ownedFilter === 'missing' && !unowned.has(c.asset)) return false
+      if (ownedFilter === 'owned' && unowned.has(c.asset)) return false
       if (q && !c.name.includes(q)) return false
       return true
     })
-  }, [chars, query, element, rarity, onlyMissing, unowned, travelerElement])
+  }, [chars, query, element, rarity, ownedFilter, unowned, travelerElement])
 
   const ownedCount = chars.length - chars.filter((c) => unowned.has(c.asset)).length
 
@@ -91,8 +92,14 @@ export function DexView({
             </button>
           ))}
           <button
-            className={`chip small${onlyMissing ? ' on danger' : ''}`}
-            onClick={() => setOnlyMissing((v) => !v)}
+            className={`chip small${ownedFilter === 'owned' ? ' on' : ''}`}
+            onClick={() => setOwnedFilter(ownedFilter === 'owned' ? 'all' : 'owned')}
+          >
+            只显示已拥有
+          </button>
+          <button
+            className={`chip small${ownedFilter === 'missing' ? ' on danger' : ''}`}
+            onClick={() => setOwnedFilter(ownedFilter === 'missing' ? 'all' : 'missing')}
           >
             只看未拥有
           </button>

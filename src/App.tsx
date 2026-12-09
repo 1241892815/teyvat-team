@@ -19,6 +19,8 @@ import {
 
 const CHARS = rosterJson as unknown as Character[]
 const VERSION = __APP_VERSION__
+const TRAVELER_BOY = 'PlayerBoy'
+const TRAVELER_GIRL = 'PlayerGirl'
 
 type Tab = 'dex' | 'team' | 'me'
 
@@ -69,10 +71,17 @@ export default function App() {
   }, [])
 
   const toggleOwned = (asset: string) => {
-    setState((s) => ({
-      ...s,
-      unowned: s.unowned.includes(asset) ? s.unowned.filter((a) => a !== asset) : [...s.unowned, asset],
-    }))
+    setState((s) => {
+      // 空 / 荧 是同一个旅行者，只能拥有其中一个
+      const other = asset === TRAVELER_BOY ? TRAVELER_GIRL : asset === TRAVELER_GIRL ? TRAVELER_BOY : null
+      if (s.unowned.includes(asset)) {
+        // 变成「已拥有」
+        let unowned = s.unowned.filter((a) => a !== asset)
+        if (other && !unowned.includes(other)) unowned = [...unowned, other]
+        return { ...s, unowned }
+      }
+      return { ...s, unowned: [...s.unowned, asset] }
+    })
     navigator.vibrate?.(8)
   }
 
@@ -125,7 +134,17 @@ export default function App() {
   }
 
   const setAllOwned = (owned: boolean) => {
-    setState((s) => ({ ...s, unowned: owned ? [] : CHARS.map((c) => c.asset) }))
+    setState((s) => {
+      if (!owned) return { ...s, unowned: CHARS.map((c) => c.asset) }
+      // 全部已拥有时，旅行者仍然只保留一个（默认保留原本拥有的那个）
+      const keep = !s.unowned.includes(TRAVELER_BOY)
+        ? TRAVELER_BOY
+        : !s.unowned.includes(TRAVELER_GIRL)
+          ? TRAVELER_GIRL
+          : TRAVELER_BOY
+      const other = keep === TRAVELER_BOY ? TRAVELER_GIRL : TRAVELER_BOY
+      return { ...s, unowned: [other] }
+    })
   }
 
   const resetAll = () => {
