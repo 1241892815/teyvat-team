@@ -1257,6 +1257,14 @@ button {
   color: #8f95a8;
 }
 
+.diag-cookie {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: #7b8194;
+  word-break: break-all;
+}
+
 .account-actions {
   display: flex;
   gap: 6px;

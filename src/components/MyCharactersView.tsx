@@ -269,16 +269,26 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
             诊断接口
           </button>
           {diagnostics.length > 0 && (
-            <ul className="diag-list">
-              {diagnostics.map((d) => (
-                <li key={d.label}>
-                  <b>{d.label}</b>
-                  <span>
-                    HTTP {d.status} · retcode {d.retcode ?? '—'} · {d.message || '（无 message）'}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <ul className="diag-list">
+                {diagnostics.map((d) => (
+                  <li key={d.label}>
+                    <b>{d.label}</b>
+                    <span>
+                      HTTP {d.status} · retcode {d.retcode ?? '—'} · {d.message || '（无 message）'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="diag-cookie">
+                拿到的 Cookie 字段：
+                {binding?.cookie
+                  .split(';')
+                  .map((s) => s.split('=')[0].trim())
+                  .filter(Boolean)
+                  .join(', ')}
+              </p>
+            </>
           )}
         </div>
       )}
