@@ -11,6 +11,7 @@ import type { Character } from './types'
 
 export interface ImportedWeapon {
   name: string
+  key: string
   level: number
   refinement: number
   rarity: number
@@ -19,7 +20,9 @@ export interface ImportedWeapon {
 
 export interface ImportedArtifact {
   setName: string
+  setKey: string
   slot: string
+  slotKey: string
   level: number
   rarity: number
   mainStat: string
@@ -57,11 +60,11 @@ const SLOT_ORDER: Record<string, number> = { flower: 1, plume: 2, sands: 3, gobl
 
 const STAT_NAMES: Record<string, string> = {
   hp: '生命值',
-  hp_: '生命值',
+  hp_: '生命值%',
   atk: '攻击力',
-  atk_: '攻击力',
+  atk_: '攻击力%',
   def: '防御力',
-  def_: '防御力',
+  def_: '防御力%',
   elemas: '元素精通',
   enerrech_: '元素充能',
   critrate_: '暴击率',
@@ -148,6 +151,8 @@ function buildWeapon(list: Raw[], location: string): Weapon | undefined {
   const key = asString(item.key)
   return {
     name: gear.weapons[norm(key)] ?? prettify(key),
+    key,
+    ascension: asNumber(item.ascension),
     level: asNumber(item.level, 1),
     rarity: asNumber(item.rarity, 5),
     affixLevel: asNumber(item.refinement, 1) || undefined,
@@ -186,12 +191,15 @@ function reliquaryFrom(a: Raw, index: number): Reliquary {
     rarity: asNumber(a.rarity, 5),
     pos: SLOT_ORDER[asString(a.slotKey)] ?? index + 1,
     mainPropId: statName(a.mainStatKey),
+    mainKey: asString(a.mainStatKey),
+    setKey,
     cv,
     grade: gradeOf(cv),
     appendPropIdList: substats.map((s) => ({
       appendPropId: statName(s.key),
       statValue: asNumber(s.value),
       rolls: Array.isArray(s.rolls) ? (s.rolls as unknown[]).length : 0,
+      key: asString(s.key),
     })),
   }
 }
@@ -207,6 +215,7 @@ function buildWeaponList(list: Raw[]): ImportedWeapon[] {
     const key = asString(w.key)
     return {
       name: gear.weapons[norm(key)] ?? prettify(key),
+      key,
       level: asNumber(w.level, 1),
       refinement: asNumber(w.refinement, 1),
       rarity: asNumber(w.rarity, 5),
@@ -235,7 +244,9 @@ function buildArtifactList(list: Raw[]): ImportedArtifact[] {
     }
     return {
       setName: gear.artifacts[norm(setKey)] ?? prettify(setKey),
+      setKey,
       slot: slotNames[asString(a.slotKey)] ?? asString(a.slotKey),
+      slotKey: asString(a.slotKey),
       level: asNumber(a.level),
       rarity: asNumber(a.rarity, 5),
       mainStat: statName(a.mainStatKey),
@@ -328,6 +339,7 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
       id,
       name: matched?.name ?? info?.name ?? prettify(key),
       level: asNumber(entry.level),
+      ascension: asNumber(entry.ascension),
       rarity: (matched?.rarity ?? 5) as 4 | 5,
       actived_constellation_num: asNumber(entry.constellation),
       fetter: asNumber(entry.friendship ?? entry.fetter),

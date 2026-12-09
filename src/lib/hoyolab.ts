@@ -473,6 +473,8 @@ export interface ReliquaryProp {
   statValue: number
   /** 这条副词条强化了几次（GOOD 的 rolls 长度） */
   rolls?: number
+  /** 原始 key（GOOD 写法，用于面板计算） */
+  key?: string
 }
 
 export interface Reliquary {
@@ -488,12 +490,19 @@ export interface Reliquary {
   /** 暴击价值与评级（导入数据时算好） */
   cv?: number
   grade?: string
+  /** 套装 key（GOOD 写法）与主词条信息 */
+  setKey?: string
+  mainKey?: string
 }
 
 export interface Weapon {
   name: string
   level: number
   rarity: number
+  /** GOOD 的武器 key（图标与白值） */
+  key?: string
+  /** 武器突破等级（0~6） */
+  ascension?: number
   affixLevel?: number
   promoteLevel?: number
   icon?: string
@@ -501,6 +510,8 @@ export interface Weapon {
 
 export interface CharacterDetail extends AvatarSummary {
   name: string
+  /** 突破等级（GOOD 的 ascension，0~6） */
+  ascension?: number
   weapon?: Weapon
   reliquaries?: Reliquary[]
   skillLevelMap?: Record<string, number>

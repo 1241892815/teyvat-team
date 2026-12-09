@@ -232,6 +232,7 @@ export default function App() {
             setAutoCheck={(v) => setState((s) => ({ ...s, autoCheckUpdate: v }))}
             setUpdateRepo={(v) => setState((s) => ({ ...s, updateRepo: v }))}
             setAllOwned={setAllOwned}
+            setTravelerGender={(v) => setState((s) => ({ ...s, travelerGender: v }))}
             resetAll={resetAll}
             notify={notify}
             charCount={CHARS.length}

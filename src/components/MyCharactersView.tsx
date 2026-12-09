@@ -34,6 +34,7 @@ import {
   type ImportedArtifact,
   type ImportedWeapon,
 } from '../lib/importer'
+import { characterKeyById, computePanel, relicIcon, weaponIcon } from '../lib/panel'
 import { createQrLogin, hasStoken, pollQrLogin } from '../lib/qrlogin'
 import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
@@ -610,6 +611,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
             .sort((a, b) => b.rarity - a.rarity || b.level - a.level)
             .map((w, i) => (
               <div className="list-row" key={`${w.name}-${i}`}>
+                {weaponIcon(w.key) && <img className="gear-icon small" src={weaponIcon(w.key)} alt="" />}
                 <span className="list-main">
                   {w.name}
                   <em>
@@ -631,6 +633,13 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
             .slice(0, 300)
             .map((a, i) => (
               <div className="list-row" key={`${a.setName}-${a.slot}-${i}`}>
+                {relicIcon(a.setKey, (a.slotKey as 'flower') || 'flower') && (
+                  <img
+                    className="relic-icon"
+                    src={relicIcon(a.setKey, (a.slotKey as 'flower') || 'flower')}
+                    alt=""
+                  />
+                )}
                 <span className="list-main">
                   {a.setName}
                   <em>
@@ -728,6 +737,42 @@ function MyCharSheet({
   const talents = Object.values(detail.skillLevelMap ?? {}).sort((a, b) => b - a)
   const props = detail.fight_props ?? detail.base_props ?? {}
   const pieces = [...(detail.reliquaries ?? [])].sort((a, b) => a.pos - b.pos)
+  const charKey = characterKeyById(detail.id)
+  const panel = charKey
+    ? computePanel({
+        charKey,
+        level: detail.level ?? 1,
+        ascension: detail.ascension ?? 0,
+        weaponKey: detail.weapon?.key,
+        weaponLevel: detail.weapon?.level,
+        weaponAscension: detail.weapon?.ascension,
+        artifacts: pieces.map((p) => ({
+          mainKey: p.mainKey,
+          level: p.level,
+          rarity: p.rarity,
+          substats: (p.appendPropIdList ?? []).map((s) => ({ key: s.key ?? '', value: s.statValue })),
+        })),
+      })
+    : null
+  const panelRows: [string, string][] = panel
+    ? [
+        ['生命值', panel.hp.toLocaleString()],
+        ['攻击力', panel.atk.toLocaleString()],
+        ['防御力', panel.def.toLocaleString()],
+        ['元素精通', String(panel.em)],
+        ['暴击率', `${panel.critRate}%`],
+        ['暴击伤害', `${panel.critDmg}%`],
+        ['元素充能', `${panel.er}%`],
+        ['伤害加成', `${panel.dmgBonus}%`],
+      ]
+    : []
+  const SLOT_KEY: Record<number, 'flower' | 'plume' | 'sands' | 'goblet' | 'circlet'> = {
+    1: 'flower',
+    2: 'plume',
+    3: 'sands',
+    4: 'goblet',
+    5: 'circlet',
+  }
 
   return (
     <div className="sheet-mask" onClick={onClose}>
@@ -752,16 +797,40 @@ function MyCharSheet({
         </div>
 
         <div className="my-sheet-body">
+          {panelRows.length > 0 && (
+            <section>
+              <h4>面板</h4>
+              <div className="panel-grid">
+                {panelRows.map(([label, value]) => (
+                  <div className="panel-cell" key={label}>
+                    <span>{label}</span>
+                    <b>{value}</b>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {talents.length > 0 && (
             <section>
               <h4>天赋等级</h4>
               <div className="talent-row">
-                {talents.map((t, i) => (
-                  <span key={i} className="talent-pill">
-                    {t}
-                  </span>
-                ))}
-                <em>（顺序按等级降序，具体名称以游戏内为准）</em>
+                {(['0', '1', '2'] as const).map((key, i) => {
+                  const value = detail.skillLevelMap?.[key]
+                  if (!value) return null
+                  return (
+                    <span key={key} className="talent-slot">
+                      <em>{['普攻', '战技', '爆发'][i]}</em>
+                      {value}
+                    </span>
+                  )
+                })}
+                {!detail.skillLevelMap?.['0'] &&
+                  talents.map((t, i) => (
+                    <span key={`t${i}`} className="talent-pill">
+                      {t}
+                    </span>
+                  ))}
               </div>
             </section>
           )}
@@ -770,6 +839,9 @@ function MyCharSheet({
             <section>
               <h4>武器</h4>
               <div className="weapon-row">
+                {weaponIcon(detail.weapon.key) && (
+                  <img className="gear-icon" src={weaponIcon(detail.weapon.key)} alt="" />
+                )}
                 <b>{detail.weapon.name}</b>
                 <span>Lv.{detail.weapon.level}</span>
                 {detail.weapon.affixLevel ? <span>精炼 {detail.weapon.affixLevel}</span> : null}
@@ -786,6 +858,9 @@ function MyCharSheet({
                 return (
                   <div className="relic-card" key={`${p.pos}-${p.name}`}>
                     <div className="relic-card-head">
+                      {relicIcon(p.setKey, SLOT_KEY[p.pos] ?? 'flower') && (
+                        <img className="relic-icon" src={relicIcon(p.setKey, SLOT_KEY[p.pos] ?? 'flower')} alt="" />
+                      )}
                       <span className="relic-slot">{slotName(p.pos)}</span>
                       <b>{p.setName ?? p.name}</b>
                       <span className={`relic-grade ${score.tone}`}>{p.grade ?? score.label}</span>

@@ -19,6 +19,7 @@ interface Props {
   setAutoCheck: (v: boolean) => void
   setUpdateRepo: (v: string) => void
   setAllOwned: (owned: boolean) => void
+  setTravelerGender: (v: 'boy' | 'girl') => void
   resetAll: () => void
   notify: (msg: string) => void
   charCount: number
@@ -30,6 +31,7 @@ export function SettingsView({
   setAutoCheck,
   setUpdateRepo,
   setAllOwned,
+  setTravelerGender,
   resetAll,
   notify,
   charCount,
@@ -177,6 +179,25 @@ export function SettingsView({
         <p className="hint">
           自更新要求每次发布用同一份签名证书，否则系统会拒绝覆盖安装。
         </p>
+      </section>
+
+      <section className="group">
+        <h3>旅行者</h3>
+        <div className="row">
+          <button
+            className={`btn${state.travelerGender === 'girl' ? ' primary' : ''}`}
+            onClick={() => setTravelerGender('girl')}
+          >
+            荧
+          </button>
+          <button
+            className={`btn${state.travelerGender === 'boy' ? ' primary' : ''}`}
+            onClick={() => setTravelerGender('boy')}
+          >
+            空
+          </button>
+        </div>
+        <p className="hint">导入的数据里旅行者只有一条记录，这里决定显示哪一张卡。</p>
       </section>
 
       <section className="group">
