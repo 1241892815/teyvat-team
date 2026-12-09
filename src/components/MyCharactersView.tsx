@@ -13,6 +13,7 @@ import {
   SERVERS,
   fetchCharacterDetails,
   diagnose,
+  fetchCharacterList,
   fetchOverview,
   fetchRoles,
   loginWithMiyoushe,
@@ -109,35 +110,61 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         let merged: Record<number, CharacterDetail> = {}
         let days: number | null = null
 
+        // ① 先试「完整角色列表」：这是 App 里「我的角色」用的接口
         try {
-          const overview = await fetchOverview(b.cookie, b.uid, b.server)
-          list = overview.avatars ?? []
-          days = overview.stats?.active_day_number ?? null
+          list = await fetchCharacterList(b.cookie, b.uid, b.server)
+        } catch {
+          list = []
+        }
 
-          // 分段拉详情，避免一次请求太大
-          for (let i = 0; i < list.length; i += 10) {
-            const chunk = list.slice(i, i + 10).map((a) => a.id)
-            const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, chunk)
-            for (const d of res) merged[d.id] = d
+        // ② 拿不到再退回战绩总览（通常只有展柜角色）
+        if (list.length === 0) {
+          try {
+            const overview = await fetchOverview(b.cookie, b.uid, b.server)
+            list = overview.avatars ?? []
+            days = overview.stats?.active_day_number ?? null
+          } catch {
+            // 继续走下面的兜底
           }
-        } catch (overviewError) {
+        }
+
+        // ③ 有列表就去补详情（武器/圣遗物/天赋）
+        if (list.length > 0) {
+          try {
+            for (let i = 0; i < list.length; i += 10) {
+              const chunk = list.slice(i, i + 10).map((a) => a.id)
+              const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, chunk)
+              for (const d of res) merged[d.id] = d
+            }
+          } catch {
+            // 详情拿不到也先把列表显示出来
+          }
+        }
+
+        // ④ 列表和总览都失败时，用图鉴全部 id 反查
+        if (list.length === 0) {
+          try {
           // 战绩总览可能被服务端拒绝：直接用图鉴里的全部角色 id 反向查详情
-          const ids = roster.map((c) => Number(c.id)).filter((n) => Number.isFinite(n))
-          const found: CharacterDetail[] = []
-          for (let i = 0; i < ids.length; i += 30) {
-            const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, ids.slice(i, i + 30))
-            found.push(...res)
+            const ids = roster.map((c) => Number(c.id)).filter((n) => Number.isFinite(n))
+            const found: CharacterDetail[] = []
+            for (let i = 0; i < ids.length; i += 30) {
+              const res = await fetchCharacterDetails(b.cookie, b.uid, b.server, ids.slice(i, i + 30))
+              found.push(...res)
+            }
+            if (found.length > 0) {
+              merged = Object.fromEntries(found.map((d) => [d.id, d]))
+              list = found.map((d) => ({
+                id: d.id,
+                level: d.level,
+                rarity: d.rarity,
+                actived_constellation_num: d.actived_constellation_num,
+                fetter: d.fetter,
+                image: (d as { image?: string }).image,
+              }))
+            }
+          } catch {
+            // 忽略，走下面的统一报错
           }
-          if (found.length === 0) throw overviewError
-          merged = Object.fromEntries(found.map((d) => [d.id, d]))
-          list = found.map((d) => ({
-            id: d.id,
-            level: d.level,
-            rarity: d.rarity,
-            actived_constellation_num: d.actived_constellation_num,
-            fetter: d.fetter,
-            image: (d as { image?: string }).image,
-          }))
         }
 
         setAvatars(list)

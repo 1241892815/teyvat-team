@@ -252,6 +252,12 @@ export async function diagnose(cookie: string, uid: string, server: string): Pro
   )
   const characterUrl = `${RECORD_HOST}/game_record/app/genshin/api/character`
   const characterBody = { character_ids: [10000002], role_id: uid, server }
+  list.push(
+    await probePost('完整角色列表 character/list', `${RECORD_HOST}/game_record/app/genshin/api/character/list`, cookie, {
+      role_id: uid,
+      server,
+    }),
+  )
   list.push(await probePost('角色详情 character', characterUrl, cookie, characterBody))
   list.push(
     await probePost('角色详情（body 传对象）', characterUrl, cookie, characterBody, { rawObject: true }),
@@ -413,6 +419,53 @@ export async function fetchOverview(cookie: string, uid: string, server: string)
     `${RECORD_HOST}/game_record/app/genshin/api/index?server=${server}&role_id=${uid}`,
     cookie,
   )
+}
+
+function normalizeAvatar(raw: Record<string, unknown>): AvatarSummary {
+  const num = (v: unknown, fallback = 0) => {
+    const n = Number(v)
+    return Number.isFinite(n) ? n : fallback
+  }
+  return {
+    id: num(raw.id ?? raw.avatar_id ?? raw.avatarId),
+    level: num(raw.level ?? raw.avatar_level ?? raw.promote_level),
+    rarity: num(raw.rarity ?? raw.rank, 5),
+    actived_constellation_num: num(raw.actived_constellation_num ?? raw.constellation),
+    fetter: num(raw.fetter ?? raw.fetter_level),
+    image: typeof raw.image === 'string' ? raw.image : undefined,
+  }
+}
+
+function pickAvatars(data: unknown): AvatarSummary[] {
+  const arr = Array.isArray(data)
+    ? data
+    : data && typeof data === 'object'
+      ? (['list', 'avatars', 'avatar_list', 'items']
+          .map((key) => (data as Record<string, unknown>)[key])
+          .find((value) => Array.isArray(value)) as unknown[] | undefined)
+      : undefined
+  if (!arr) return []
+  return arr
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === 'object')
+    .map(normalizeAvatar)
+    .filter((a) => a.id > 0)
+}
+
+/**
+ * 完整角色列表（这是米游社 App「我的角色」用的接口，能拿到账号里所有角色）。
+ * POST + role_id/server。
+ */
+export async function fetchCharacterList(
+  cookie: string,
+  uid: string,
+  server: string,
+): Promise<AvatarSummary[]> {
+  const data = await request<unknown>(
+    `${RECORD_HOST}/game_record/app/genshin/api/character/list`,
+    cookie,
+    { method: 'POST', body: { role_id: uid, server } },
+  )
+  return pickAvatars(data)
 }
 
 export interface ReliquaryProp {
