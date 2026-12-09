@@ -27,7 +27,7 @@ import {
 import type { Character } from '../lib/types'
 import { fetchEnka } from '../lib/enka'
 import { loadImported, parseImportFile, saveImported } from '../lib/importer'
-import { createQrLogin, pollQrLogin } from '../lib/qrlogin'
+import { createQrLogin, hasStoken, pollQrLogin } from '../lib/qrlogin'
 import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
 
@@ -332,6 +332,11 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
             stopQr()
             setQrImage('')
             setQrState('登录成功，正在读取角色…')
+            notify(
+              hasStoken(r.cookie)
+                ? '拿到 App 令牌（stoken），正在读取全部角色…'
+                : '只拿到网页令牌，可能读不到全部角色',
+            )
             await bindWithCookie(r.cookie)
           }
         } catch (e) {

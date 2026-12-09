@@ -62,27 +62,40 @@ async function call(
 export interface QrSession {
   ticket: string
   url: string
+  /** app = App 档令牌（会给 stoken）；web = 网页档 */
+  scope: 'app' | 'web'
 }
 
-/** 第一步：申请一个登录二维码 */
+/** 第一步：申请一个登录二维码。先试 App 档，失败再退回网页档 */
 export async function createQrLogin(): Promise<QrSession> {
-  const res = await call('/account/ma-cn-passport/web/createQRLogin', 'POST', {})
-  const url = String(res.data?.url ?? '')
-  const ticket = String(res.data?.ticket ?? '')
-  if (res.retcode !== 0 || !url || !ticket) {
-    throw new Error(`申请二维码失败：${res.message || res.retcode}`)
+  let lastError = ''
+  for (const scope of ['app', 'web'] as const) {
+    try {
+      const res = await call(`/account/ma-cn-passport/${scope}/createQRLogin`, 'POST', {})
+      const url = String(res.data?.url ?? '')
+      const ticket = String(res.data?.ticket ?? '')
+      if (res.retcode === 0 && url && ticket) return { ticket, url, scope }
+      lastError = `${scope}：${res.message || res.retcode}`
+    } catch (e) {
+      lastError = `${scope}：${(e as Error).message}`
+    }
   }
-  return { ticket, url }
+  throw new Error(`申请二维码失败（${lastError}）`)
 }
 
 export type QrStatus = 'waiting' | 'scanned' | 'confirmed'
+
+/** cookie 里有没有 App 档令牌 */
+export function hasStoken(cookie: string): boolean {
+  return /(?:^|;\s*)stoken=/.test(cookie)
+}
 
 /** 第二步：轮询扫码状态；confirmed 时返回换好的 cookie */
 export async function pollQrLogin(
   session: QrSession,
 ): Promise<{ status: QrStatus; cookie?: string }> {
   const res = await call(
-    `/account/ma-cn-passport/web/queryQRLoginStatus?ticket=${encodeURIComponent(session.ticket)}`,
+    `/account/ma-cn-passport/${session.scope}/queryQRLoginStatus?ticket=${encodeURIComponent(session.ticket)}`,
     'GET',
   )
   const raw = String(res.data?.status ?? '')
