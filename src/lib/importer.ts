@@ -8,8 +8,38 @@ import type { Character } from './types'
  * - 简化格式（角色对象里直接带 weapon/artifacts，或只有 id + level）
  */
 
+export interface ImportedWeapon {
+  name: string
+  level: number
+  refinement: number
+  rarity: number
+  location: string
+}
+
+export interface ImportedArtifact {
+  setName: string
+  slot: string
+  level: number
+  rarity: number
+  mainStat: string
+  cv: number
+  location: string
+}
+
+export interface ImportBundle {
+  characters: HoyolabDetail[]
+  weapons: ImportedWeapon[]
+  artifacts: ImportedArtifact[]
+  achievements: { done: number; total: number }
+  uid: string
+}
+
 export interface ImportResult {
   characters: HoyolabDetail[]
+  weapons: ImportedWeapon[]
+  artifacts: ImportedArtifact[]
+  achievements: { done: number; total: number }
+  uid: string
   warnings: string[]
 }
 
@@ -78,19 +108,19 @@ function asString(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-export function saveImported(characters: HoyolabDetail[]): void {
+export function saveImported(bundle: ImportBundle): void {
   try {
-    localStorage.setItem('teyvat-team/import/v1', JSON.stringify({ at: Date.now(), characters }))
+    localStorage.setItem('teyvat-team/import/v2', JSON.stringify({ at: Date.now(), ...bundle }))
   } catch {
     // ignore
   }
 }
 
-export function loadImported(): { at: number; characters: HoyolabDetail[] } | null {
+export function loadImported(): (ImportBundle & { at: number }) | null {
   try {
-    const raw = localStorage.getItem('teyvat-team/import/v1')
+    const raw = localStorage.getItem('teyvat-team/import/v2')
     if (!raw) return null
-    return JSON.parse(raw) as { at: number; characters: HoyolabDetail[] }
+    return JSON.parse(raw) as ImportBundle & { at: number }
   } catch {
     return null
   }
@@ -128,6 +158,49 @@ function buildArtifacts(list: Raw[], location: string): Reliquary[] {
         })),
       }
     })
+}
+
+function buildWeaponList(list: Raw[]): ImportedWeapon[] {
+  return list.map((w) => {
+    const key = asString(w.key)
+    return {
+      name: gear.weapons[norm(key)] ?? prettify(key),
+      level: asNumber(w.level, 1),
+      refinement: asNumber(w.refinement, 1),
+      rarity: asNumber(w.rarity, 5),
+      location: asString(w.location),
+    }
+  })
+}
+
+function buildArtifactList(list: Raw[]): ImportedArtifact[] {
+  const slotNames: Record<string, string> = {
+    flower: '生之花',
+    plume: '死之羽',
+    sands: '时之沙',
+    goblet: '空之杯',
+    circlet: '理之冠',
+  }
+  return list.map((a) => {
+    const setKey = asString(a.setKey)
+    const substats = Array.isArray(a.substats) ? (a.substats as Raw[]) : []
+    let cv = 0
+    for (const s of substats) {
+      const key = asString(s.key).toLowerCase()
+      const value = asNumber(s.value)
+      if (key === 'critrate_') cv += value * 2
+      else if (key === 'critdmg_') cv += value
+    }
+    return {
+      setName: gear.artifacts[norm(setKey)] ?? prettify(setKey),
+      slot: slotNames[asString(a.slotKey)] ?? asString(a.slotKey),
+      level: asNumber(a.level),
+      rarity: asNumber(a.rarity, 5),
+      mainStat: statName(a.mainStatKey),
+      cv: Math.round(cv * 10) / 10,
+      location: asString(a.location),
+    }
+  })
 }
 
 export function parseImportFile(text: string, roster: Character[]): ImportResult {
@@ -221,5 +294,15 @@ export function parseImportFile(text: string, roster: Character[]): ImportResult
     if (!prev || character.level > prev.level) byId.set(id, character)
   }
 
-  return { characters: [...byId.values()], warnings }
+  const achievementsRaw = Array.isArray(root.achievements) ? (root.achievements as unknown[]) : []
+  const metadata = (root.metadata ?? {}) as Raw
+
+  return {
+    characters: [...byId.values()],
+    weapons: buildWeaponList(weapons),
+    artifacts: buildArtifactList(artifacts),
+    achievements: { done: achievementsRaw.length, total: achievementsRaw.length },
+    uid: asString(metadata.uid),
+    warnings,
+  }
 }

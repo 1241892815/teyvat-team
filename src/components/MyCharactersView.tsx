@@ -24,9 +24,16 @@ import {
   type AvatarSummary,
   type CharacterDetail,
 } from '../lib/hoyolab'
+import gearRaw from '../data/gear.json'
 import type { Character } from '../lib/types'
 import { fetchEnka } from '../lib/enka'
-import { loadImported, parseImportFile, saveImported } from '../lib/importer'
+import {
+  loadImported,
+  parseImportFile,
+  saveImported,
+  type ImportedArtifact,
+  type ImportedWeapon,
+} from '../lib/importer'
 import { createQrLogin, hasStoken, pollQrLogin } from '../lib/qrlogin'
 import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
@@ -44,6 +51,15 @@ const STAT_IDS: Record<string, string> = {
 }
 const PERCENT_STATS = new Set(['2004', '2005', '2006', '2007', '2008'])
 
+const GEAR = gearRaw as { characters: Record<string, { id: number; name: string }> }
+
+/** GOOD 的角色 key（PascalCase）→ 中文名 */
+function byKeyName(key: string): string {
+  if (!key) return ''
+  const norm = key.toLowerCase().replace(/[^a-z0-9]/g, '')
+  return GEAR.characters[norm]?.name ?? key
+}
+
 interface Props {
   roster: Character[]
   notify: (msg: string) => void
@@ -56,6 +72,12 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   const [binding, setBinding] = useState<AccountBinding | null>(() => loadAccount())
   const [cookieInput, setCookieInput] = useState('')
   const [uidInput, setUidInput] = useState('')
+  const [bundle, setBundle] = useState<{
+    weapons: ImportedWeapon[]
+    artifacts: ImportedArtifact[]
+    achievements: { done: number; total: number }
+  } | null>(null)
+  const [subTab, setSubTab] = useState<'chars' | 'weapons' | 'artifacts' | 'achievements'>('chars')
   const [qrImage, setQrImage] = useState('')
   const [qrState, setQrState] = useState('')
   const qrTimer = useRef(0)
@@ -101,6 +123,11 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
           )
           setDetails(map)
           setActiveDays(null)
+          setBundle({
+            weapons: stored.weapons ?? [],
+            artifacts: stored.artifacts ?? [],
+            achievements: stored.achievements ?? { done: 0, total: 0 },
+          })
           return
         }
 
@@ -218,13 +245,14 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
     setLoading(true)
     try {
       const text = await file.text()
-      const { characters, warnings } = parseImportFile(text, roster)
+      const { characters, weapons, artifacts, achievements, uid, warnings } = parseImportFile(text, roster)
       if (characters.length === 0) throw new Error('文件里没解析出角色')
       const fixed = characters.map((c) => ({
         ...c,
         name: c.name || byId.get(c.id)?.name || `#${c.id}`,
       }))
-      saveImported(fixed)
+      saveImported({ characters: fixed, weapons, artifacts, achievements, uid })
+      setBundle({ weapons, artifacts, achievements })
       const next: AccountBinding = {
         mode: 'import',
         cookie: '',
@@ -531,7 +559,79 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         </div>
       )}
 
-      {avatars.length > 0 && (
+      {binding.mode === 'import' && bundle && (
+        <div className="sub-tabs">
+          {(
+            [
+              ['chars', `角色 ${avatars.length}`],
+              ['weapons', `武器 ${bundle.weapons.length}`],
+              ['artifacts', `圣遗物 ${bundle.artifacts.length}`],
+              ['achievements', `成就 ${bundle.achievements.done}`],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              className={`chip small${subTab === key ? ' on' : ''}`}
+              onClick={() => setSubTab(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {subTab === 'weapons' && bundle && (
+        <div className="list-block">
+          {[...bundle.weapons]
+            .sort((a, b) => b.rarity - a.rarity || b.level - a.level)
+            .map((w, i) => (
+              <div className="list-row" key={`${w.name}-${i}`}>
+                <span className="list-main">
+                  {w.name}
+                  <em>
+                    R{w.rarity} · Lv.{w.level}
+                    {w.refinement > 1 ? ` · 精炼 ${w.refinement}` : ''}
+                  </em>
+                </span>
+                <span className="list-side">{byKeyName(w.location)}</span>
+              </div>
+            ))}
+          <div className="tail-space" />
+        </div>
+      )}
+
+      {subTab === 'artifacts' && bundle && (
+        <div className="list-block">
+          {[...bundle.artifacts]
+            .sort((a, b) => b.cv - a.cv)
+            .slice(0, 300)
+            .map((a, i) => (
+              <div className="list-row" key={`${a.setName}-${a.slot}-${i}`}>
+                <span className="list-main">
+                  {a.setName}
+                  <em>
+                    {a.slot} · +{a.level} · {a.mainStat}
+                  </em>
+                </span>
+                <span className="list-side cv">{a.cv.toFixed(1)}</span>
+              </div>
+            ))}
+          {bundle.artifacts.length > 300 && (
+            <p className="hint">共 {bundle.artifacts.length} 件，按暴击价值取前 300 件显示</p>
+          )}
+          <div className="tail-space" />
+        </div>
+      )}
+
+      {subTab === 'achievements' && bundle && (
+        <div className="achieve-card">
+          <b>{bundle.achievements.done}</b>
+          <span>已解锁成就</span>
+          <p className="hint">导入文件里共 {bundle.achievements.total} 条成就记录</p>
+        </div>
+      )}
+
+      {subTab === 'chars' && avatars.length > 0 && (
         <>
           <div className="strip-head">
             <span>我的角色 {avatars.length} 名</span>
