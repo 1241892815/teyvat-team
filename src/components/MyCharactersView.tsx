@@ -12,10 +12,12 @@ import {
 import {
   SERVERS,
   fetchCharacterDetails,
+  diagnose,
   fetchOverview,
   fetchRoles,
   loginWithMiyoushe,
   serverFromUid,
+  type ProbeResult,
   type AvatarSummary,
   type CharacterDetail,
 } from '../lib/hoyolab'
@@ -52,6 +54,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
   const [details, setDetails] = useState<Record<number, CharacterDetail>>({})
   const [selected, setSelected] = useState<CharacterDetail | null>(null)
   const [activeDays, setActiveDays] = useState<number | null>(null)
+  const [diagnostics, setDiagnostics] = useState<ProbeResult[]>([])
 
   const byId = new Map(roster.map((c) => [Number(c.id), c]))
 
@@ -227,7 +230,33 @@ export function MyCharactersView({ roster, notify, onSyncOwned }: Props) {
         </div>
       </div>
 
-      {error && <p className="status error">{error}</p>}
+      {error && (
+        <div className="diag-box">
+          <p className="status error">{error}</p>
+          <button
+            className="chip small"
+            onClick={async () => {
+              if (!binding) return
+              setDiagnostics([])
+              setDiagnostics(await diagnose(binding.cookie, binding.uid, binding.server))
+            }}
+          >
+            诊断接口
+          </button>
+          {diagnostics.length > 0 && (
+            <ul className="diag-list">
+              {diagnostics.map((d) => (
+                <li key={d.label}>
+                  <b>{d.label}</b>
+                  <span>
+                    HTTP {d.status} · retcode {d.retcode ?? '—'} · {d.message || '（无 message）'}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {avatars.length > 0 && (
         <>

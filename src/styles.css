@@ -1232,6 +1232,31 @@ button {
   margin-top: 2px;
 }
 
+.diag-box {
+  background: rgba(255, 125, 125, 0.06);
+  border: 1px solid rgba(255, 125, 125, 0.18);
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.diag-list {
+  margin: 10px 0 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 1.8;
+  color: #a9afc0;
+}
+
+.diag-list b {
+  color: #d7dbe6;
+  margin-right: 6px;
+}
+
+.diag-list span {
+  color: #8f95a8;
+}
+
 .account-actions {
   display: flex;
   gap: 6px;

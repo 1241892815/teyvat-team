@@ -84,6 +84,8 @@ async function request<T>(
     'x-rpc-client_type': CLIENT_TYPE,
     'x-rpc-language': 'zh-cn',
     'x-rpc-device_id': deviceId(),
+    'x-rpc-page': 'v1.9.0_#/ys',
+    'x-rpc-signgame': 'hk4e',
     'User-Agent': `Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0 Mobile Safari/537.36 miHoYoBBS/${APP_VERSION}`,
     Cookie: cookie,
     DS: sign(query, bodyText),
@@ -125,6 +127,68 @@ export async function loginWithMiyoushe(): Promise<string> {
   const res = await LoginPlugin.login()
   if (!res?.cookie) throw new Error('没有读到登录信息')
   return res.cookie
+}
+
+export interface ProbeResult {
+  label: string
+  status: number
+  retcode: number | null
+  message: string
+}
+
+/** 原样发一次请求，不抛错，用于排障 */
+async function probe(label: string, url: string, cookie: string): Promise<ProbeResult> {
+  const query = new URL(url).search.replace(/^\?/, '')
+  try {
+    const res = await CapacitorHttp.request({
+      url,
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+        'x-rpc-app_version': APP_VERSION,
+        'x-rpc-client_type': CLIENT_TYPE,
+        'x-rpc-language': 'zh-cn',
+        'x-rpc-device_id': deviceId(),
+        'x-rpc-page': 'v1.9.0_#/ys',
+        Cookie: cookie,
+        DS: sign(query, ''),
+      },
+      responseType: 'json',
+      connectTimeout: 15000,
+      readTimeout: 20000,
+    })
+    const data = (typeof res.data === 'string' ? JSON.parse(res.data) : res.data) as {
+      retcode?: number
+      message?: string
+    }
+    return {
+      label,
+      status: res.status,
+      retcode: typeof data?.retcode === 'number' ? data.retcode : null,
+      message: String(data?.message ?? ''),
+    }
+  } catch (e) {
+    return { label, status: 0, retcode: null, message: (e as Error).message }
+  }
+}
+
+/** 依次打几个接口，把 retcode 列出来，方便定位是哪一层出的问题 */
+export async function diagnose(cookie: string, uid: string, server: string): Promise<ProbeResult[]> {
+  const list: ProbeResult[] = []
+  list.push(
+    await probe(
+      '角色绑定列表',
+      `${PASSAPI_HOST}/binding/api/getUserGameRolesByCookie?game_biz=hk4e_cn`,
+      cookie,
+    ),
+  )
+  list.push(
+    await probe('战绩总览 index', `${RECORD_HOST}/game_record/app/genshin/api/index?server=${server}&role_id=${uid}`, cookie),
+  )
+  list.push(
+    await probe('玩家名片 card', `${RECORD_HOST}/game_record/card/wapi/getGameRecordCard?uid=${uid}`, cookie),
+  )
+  return list
 }
 
 export interface GameRole {
