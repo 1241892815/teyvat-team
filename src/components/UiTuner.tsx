@@ -65,6 +65,18 @@ const GROUPS: Group[] = [
     ],
   },
   {
+    title: '列宽与间距',
+    fields: [
+      { kind: 'range', key: '--col-gap', label: '列间距', min: 0, max: 20, step: 1, def: 4 },
+      { kind: 'range', key: '--col-lv', label: '等级列', min: 28, max: 56, step: 1, def: 36 },
+      { kind: 'range', key: '--col-name', label: '名称列', min: 60, max: 160, step: 2, def: 92 },
+      { kind: 'range', key: '--col-weapon', label: '武器列', min: 24, max: 60, step: 1, def: 30 },
+      { kind: 'range', key: '--col-ref', label: '精炼列', min: 6, max: 24, step: 1, def: 10 },
+      { kind: 'range', key: '--col-relic', label: '圣遗物列', min: 30, max: 90, step: 2, def: 50 },
+      { kind: 'range', key: '--col-panel', label: '面板列', min: 40, max: 100, step: 2, def: 62 },
+    ],
+  },
+  {
     title: '文字与排版',
     fields: [
       { kind: 'range', key: '--name-fs', label: '角色名字号', min: 10, max: 18, step: 0.5, def: 12.5 },

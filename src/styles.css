@@ -18,6 +18,13 @@
   --relic-ico: 21px;
   --panel-fs: 10.5px;
   --row-pad: 8px;
+  --col-gap: 4px;
+  --col-lv: 36px;
+  --col-name: 92px;
+  --col-weapon: 30px;
+  --col-ref: 10px;
+  --col-relic: 50px;
+  --col-panel: 62px;
   --ava-radius: 50%;
   --ava-bg-5: #b16e28;
   --ava-bg-4: #876dae;
@@ -1666,8 +1673,10 @@ button {
 
 .list-head {
   display: grid;
-  grid-template-columns: 36px 92px 30px 10px 50px 62px 1fr;
-  gap: 4px;
+  grid-template-columns:
+    var(--col-lv) var(--col-name) var(--col-weapon) var(--col-ref)
+    var(--col-relic) var(--col-panel) 1fr;
+  gap: var(--col-gap);
   padding: 12px 4px 6px;
   font-size: 10.5px;
   color: #7f879b;
@@ -1680,8 +1689,10 @@ button {
 
 .char-row {
   display: grid;
-  grid-template-columns: 36px 92px 30px 10px 50px 62px 1fr;
-  gap: 4px;
+  grid-template-columns:
+    var(--col-lv) var(--col-name) var(--col-weapon) var(--col-ref)
+    var(--col-relic) var(--col-panel) 1fr;
+  gap: var(--col-gap);
   align-items: center;
   padding: var(--row-pad) 4px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
