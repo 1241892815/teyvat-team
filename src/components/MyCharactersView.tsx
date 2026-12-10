@@ -47,6 +47,20 @@ import { isNativeApp } from '../lib/updater'
 
 const GEAR = gearRaw as { characters: Record<string, { id: number; name: string }> }
 
+const STAT_PATHS: Record<string, string> = {
+  atk: 'M4 20l7-7m-1.4-4.6L19 3l2 2-5.4 9.4M9 9l6 6',
+  crit: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L3 9.5l6.3-.8z',
+  er: 'M13 2L4 14h6l-1 8 9-12h-6z',
+}
+
+function StatIcon({ kind }: { kind: 'atk' | 'crit' | 'er' }) {
+  return (
+    <svg className="stat-icon" viewBox="0 0 24 24" aria-hidden>
+      <path d={STAT_PATHS[kind]} />
+    </svg>
+  )
+}
+
 /** 读文件：WebView 老版本可能没有 File.text()，留一个 FileReader 兜底 */
 async function readFileText(file: File): Promise<string> {
   if (typeof file.text === 'function') return await file.text()
@@ -99,6 +113,8 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
   const byId = new Map(roster.map((c) => [Number(c.id), c]))
   // 旅行者在数据里只有一条记录，显示哪张卡由性别设置决定
   const travelerId = travelerGender === 'boy' ? 10000005 : 10000007
+  const travelerEntry = byId.get(travelerId)
+  const savedAvatar = travelerEntry ? `https://enka.network/ui/${travelerEntry.icon}.png` : ''
   const isTravelerId = (id: number) => id === 10000005 || id === 10000007
   const localOf = (id: number) => byId.get(isTravelerId(id) ? travelerId : id)
 
@@ -659,18 +675,76 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
 
       {subTab === 'chars' && avatars.length > 0 && (
         <>
-          <div className="strip-head">
-            <span>我的角色 {avatars.length} 名</span>
-            <span className="strip-tip">点开看武器与圣遗物</span>
+          <div className="acct-card">
+            <div className="acct-ava">
+              {savedAvatar ? <img src={savedAvatar} alt="" /> : <span>?</span>}
+            </div>
+            <div className="acct-info">
+              <b>{binding?.nickname && !binding.nickname.startsWith('导入') ? binding.nickname : '我的角色'}</b>
+              <span>UID {binding?.uid || '—'}</span>
+            </div>
+            <div className="acct-stats">
+              <div>
+                <b>{avatars.length}</b>
+                <em>总角色数</em>
+              </div>
+              <div>
+                <b>{avatars.filter((a) => a.rarity === 5).length}</b>
+                <em>五星角色数</em>
+              </div>
+            </div>
           </div>
-          <div className="my-grid">
+
+          <div className="list-head">
+            <span>等级</span>
+            <span>名称/技能</span>
+            <span>武器</span>
+            <span>圣遗物</span>
+            <span>面板</span>
+          </div>
+
+          <div className="char-list">
             {avatars.map((a) => {
               const d = details[a.id]
               const local = localOf(a.id)
+              const charKey = characterKeyById(a.id)
+              const pieces = d?.reliquaries ?? []
+              const panel =
+                d && charKey
+                  ? computePanel({
+                      charKey,
+                      level: d.level ?? 1,
+                      ascension: d.ascension ?? 0,
+                      weaponKey: d.weapon?.key,
+                      weaponLevel: d.weapon?.level,
+                      weaponAscension: d.weapon?.ascension,
+                      artifacts: pieces.map((p) => ({
+                        mainKey: p.mainKey,
+                        level: p.level,
+                        rarity: p.rarity,
+                        substats: (p.appendPropIdList ?? []).map((s) => ({ key: s.key ?? '', value: s.statValue })),
+                      })),
+                    })
+                  : null
+              const avgCv =
+                pieces.length > 0
+                  ? pieces.reduce((sum, p) => sum + (p.cv ?? artifactScore(p).cv), 0) / pieces.length
+                  : 0
+              const grade =
+                pieces.length === 0 ? '' : avgCv >= 40 ? 'ACE' : avgCv >= 34 ? 'SSS' : avgCv >= 28 ? 'SS' : avgCv >= 22 ? 'S' : avgCv >= 14 ? 'A' : 'B'
+              const setIcons: string[] = []
+              const seenSet = new Set<string>()
+              for (const p of pieces) {
+                const name = p.setName ?? ''
+                if (!name || seenSet.has(name)) continue
+                seenSet.add(name)
+                setIcons.push(relicIcon(p.setKey, 'flower'))
+              }
+              const skills = ['0', '1', '2'].map((k) => d?.skillLevelMap?.[k]).filter(Boolean)
               return (
                 <div
+                  className="char-row"
                   key={a.id}
-                  className="my-card"
                   onClick={() =>
                     setSelected(
                       d
@@ -679,28 +753,47 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                     )
                   }
                 >
-                  <div className="my-art">
-                    <img
-                      src={avatarUrl(a)}
-                      alt=""
-                      loading="lazy"
-                      onError={(e) => {
-                        const img = e.currentTarget
-                        if (local && img.dataset.fb !== '1') {
-                          img.dataset.fb = '1'
-                          img.src = `https://enka.network/ui/${local.icon}.png`
-                        }
-                      }}
-                    />
-                    <span className="my-lv">Lv.{a.level}</span>
-                    {typeof a.actived_constellation_num === 'number' && a.actived_constellation_num > 0 && (
-                      <span className="my-cons">C{a.actived_constellation_num}</span>
+                  <div className="cell-lv">
+                    <img className="row-ava" src={avatarUrl(a)} alt="" loading="lazy" />
+                    <b>{a.level}</b>
+                  </div>
+                  <div className="cell-name">
+                    <span className="row-name">{d?.name ?? local?.name ?? a.id}</span>
+                    {skills.length > 0 && <span className="row-skills">技能 {skills.join(' ')}</span>}
+                  </div>
+                  <div className="cell-weapon">
+                    {d?.weapon ? (
+                      <>
+                        <img src={weaponIcon(d.weapon.key)} alt="" loading="lazy" />
+                        <em>{d.weapon.level}</em>
+                      </>
+                    ) : (
+                      <i className="ph" />
                     )}
                   </div>
-                  <div className="my-name">{d?.name ?? local?.name ?? a.id}</div>
-                  {typeof a.fetter === 'number' && a.fetter > 0 && (
-                    <div className="my-fetter">好感 {a.fetter}</div>
-                  )}
+                  <div className="cell-relic">
+                    <div className="relic-icons">
+                      {setIcons.slice(0, 2).map((src, i) => (
+                        <img key={i} src={src} alt="" loading="lazy" />
+                      ))}
+                    </div>
+                    {grade && <b className={`list-grade g-${grade.toLowerCase()}`}>{grade}</b>}
+                  </div>
+                  <div className="cell-panel">
+                    <span>
+                      <StatIcon kind="atk" />
+                      {panel ? panel.atk : '—'}
+                    </span>
+                    <span>
+                      <StatIcon kind="crit" />
+                      {panel ? `${panel.critRate}/${panel.critDmg}` : '—'}
+                    </span>
+                    <span>
+                      <StatIcon kind="er" />
+                      {panel ? `${panel.er}%` : '—'}
+                    </span>
+                  </div>
+                  <span className="chev">›</span>
                 </div>
               )
             })}
@@ -866,83 +959,84 @@ function MyCharSheet({
         </div>
 
         <div className="my-sheet-body">
-          {detail.weapon && (
-            <div className="weapon-card">
-              {weaponIcon(detail.weapon.key) && (
-                <img className="weapon-art" src={weaponIcon(detail.weapon.key)} alt="" />
-              )}
-              <div className="weapon-info">
-                <b>{detail.weapon.name}</b>
-                <span className="weapon-stars">
-                  {'★'.repeat(Math.max(0, Math.min(5, detail.weapon.rarity ?? 0)))}
-                </span>
-                <em>
-                  Lv.{detail.weapon.level}
-                  {detail.weapon.affixLevel ? ` · 精炼 ${detail.weapon.affixLevel}` : ''}
-                </em>
-              </div>
-            </div>
-          )}
-
-          {pieces.length > 0 && (
-            <>
-              <div className="relic-summary">
-                <div className="summary-left">
-                  <span>圣遗物评级</span>
-                  <b className={`relic-grade ${overallTone}`}>{overallGrade}</b>
+          <div className="board">
+            <div className="board-side">
+              {detail.weapon && (
+                <div className="weapon-card compact">
+                  {weaponIcon(detail.weapon.key) && (
+                    <img className="weapon-art sm" src={weaponIcon(detail.weapon.key)} alt="" />
+                  )}
+                  <b>{detail.weapon.name}</b>
+                  <span className="weapon-stars">
+                    {'★'.repeat(Math.max(0, Math.min(5, detail.weapon.rarity ?? 0)))}
+                  </span>
+                  <em>
+                    Lv.{detail.weapon.level}
+                    {detail.weapon.affixLevel ? ` 精${detail.weapon.affixLevel}` : ''}
+                  </em>
                 </div>
-                <div className="set-badges">
-                  {[...setCounts.entries()].map(([name, count]) => (
-                    <span className="set-badge" key={name}>
-                      {name}
-                      <em>×{count}</em>
-                    </span>
+              )}
+
+              {pieces.length > 0 && (
+                <>
+                  <div className="board-rating">
+                    <span>圣遗物评级</span>
+                    <b className={`relic-grade ${overallTone}`}>{overallGrade}</b>
+                  </div>
+                  <div className="board-sets">
+                    {[...setCounts.entries()].map(([name, count]) => {
+                      const first = pieces.find((p) => (p.setName ?? p.name) === name)
+                      const icon = first ? relicIcon(first.setKey, 'flower') : ''
+                      return (
+                        <span className="set-line" key={name}>
+                          {icon ? <img src={icon} alt="" /> : null}
+                          <em>×{count}</em>
+                        </span>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+
+            {pieces.map((p) => {
+              const score = artifactScore(p)
+              const mainValue = mainStatValue(p.mainKey, p.level, p.rarity)
+              const mainPct = (p.mainKey ?? '').endsWith('_')
+              return (
+                <div className="relic-tile compact" key={`${p.pos}-${p.name}`}>
+                  <div className="tile-head">
+                    {relicIcon(p.setKey, SLOT_KEY[p.pos] ?? 'flower') && (
+                      <img
+                        className="relic-icon sm"
+                        src={relicIcon(p.setKey, SLOT_KEY[p.pos] ?? 'flower')}
+                        alt=""
+                      />
+                    )}
+                    <span>{p.setName ?? p.name}</span>
+                  </div>
+                  <div className="tile-sub">
+                    <b>+{p.level}</b> · {score.cv.toFixed(1)}
+                  </div>
+                  <div className="tile-main">
+                    <span>{propName(p.mainPropId)}</span>
+                    <b>{mainPct ? `${mainValue.toFixed(1)}%` : Math.round(mainValue)}</b>
+                  </div>
+                  {(p.appendPropIdList ?? []).map((s, i) => (
+                    <div className="tile-line" key={i}>
+                      <span>{s.appendPropId}</span>
+                      <b>
+                        {(s.key ?? '').endsWith('_')
+                          ? `${s.statValue.toFixed(1)}%`
+                          : Math.round(s.statValue)}
+                      </b>
+                      {s.rolls ? <em>{roman[s.rolls] ?? s.rolls}</em> : null}
+                    </div>
                   ))}
                 </div>
-              </div>
-              <div className="relic-grid">
-                {pieces.map((p) => {
-                  const score = artifactScore(p)
-                  const mainValue = mainStatValue(p.mainKey, p.level, p.rarity)
-                  const mainPct = (p.mainKey ?? '').endsWith('_')
-                  return (
-                    <div className="relic-tile" key={`${p.pos}-${p.name}`}>
-                      <div className="tile-head">
-                        {relicIcon(p.setKey, SLOT_KEY[p.pos] ?? 'flower') && (
-                          <img
-                            className="relic-icon"
-                            src={relicIcon(p.setKey, SLOT_KEY[p.pos] ?? 'flower')}
-                            alt=""
-                          />
-                        )}
-                        <span>{p.setName ?? p.name}</span>
-                      </div>
-                      <div className="tile-sub">
-                        +{p.level} · {score.cv.toFixed(1)} 分
-                      </div>
-                      <div className="tile-main">
-                        <span>{propName(p.mainPropId)}</span>
-                        <b>
-                          {mainPct ? `${mainValue.toFixed(1)}%` : Math.round(mainValue)}
-                        </b>
-                      </div>
-                      {(p.appendPropIdList ?? []).map((s, i) => (
-                        <div className="tile-line" key={i}>
-                          <span>{s.appendPropId}</span>
-                          <b>
-                            {(s.key ?? '').endsWith('_')
-                              ? `${s.statValue.toFixed(1)}%`
-                              : Math.round(s.statValue)}
-                          </b>
-                          {s.rolls ? <em>{roman[s.rolls] ?? s.rolls}</em> : null}
-                        </div>
-                      ))}
-                    </div>
-                  )
-                })}
-              </div>
-            </>
-          )}
+              )
+            })}
+          </div>
         </div>
       </div>
     </div>

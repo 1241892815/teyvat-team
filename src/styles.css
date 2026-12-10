@@ -1388,6 +1388,229 @@ button {
   color: #b7bdcb;
 }
 
+/* ===== 角色列表（表格版） ===== */
+.acct-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(58, 78, 140, 0.45), rgba(28, 34, 56, 0.9));
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.acct-ava {
+  width: 52px;
+  height: 52px;
+  flex: none;
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+  display: grid;
+  place-items: center;
+}
+
+.acct-ava img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.acct-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.acct-info b {
+  font-size: 15px;
+  color: #fff;
+}
+
+.acct-info span {
+  font-size: 11px;
+  color: #9aa2b8;
+}
+
+.acct-stats {
+  display: flex;
+  gap: 16px;
+}
+
+.acct-stats div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.acct-stats b {
+  font-size: 17px;
+  color: #fff;
+}
+
+.acct-stats em {
+  font-style: normal;
+  font-size: 10px;
+  color: #9aa2b8;
+}
+
+.list-head {
+  display: grid;
+  grid-template-columns: 44px 1fr 54px 78px 84px;
+  gap: 6px;
+  padding: 12px 4px 6px;
+  font-size: 10.5px;
+  color: #7f879b;
+}
+
+.char-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.char-row {
+  display: grid;
+  grid-template-columns: 44px 1fr 54px 78px 84px;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.cell-lv {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.row-ava {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.cell-lv b {
+  font-size: 10px;
+  color: #cfd5e4;
+}
+
+.cell-name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.row-name {
+  font-size: 12.5px;
+  color: #eef1f8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-skills {
+  font-size: 10px;
+  color: #8b91a3;
+}
+
+.cell-weapon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.cell-weapon img {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
+.cell-weapon em {
+  font-style: normal;
+  font-size: 9.5px;
+  color: #a7aec2;
+}
+
+.cell-weapon .ph {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.cell-relic {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.relic-icons {
+  display: flex;
+}
+
+.relic-icons img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  margin-left: -6px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.relic-icons img:first-child {
+  margin-left: 0;
+}
+
+.list-grade {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.list-grade.g-ace { color: #f0a34a; }
+.list-grade.g-sss { color: #f2c14e; }
+.list-grade.g-ss { color: #59d68a; }
+.list-grade.g-s { color: #6ba9f2; }
+.list-grade.g-a { color: #b48bf0; }
+.list-grade.g-b { color: #8b91a3; }
+
+.cell-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 9.5px;
+  color: #c3c9da;
+}
+
+.cell-panel span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.stat-icon {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  fill: none;
+  stroke: #7f879b;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chev {
+  display: none;
+}
+
 .my-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(82px, 1fr));
@@ -1934,6 +2157,134 @@ button {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* 三列布局：左侧武器+评级，右侧五件圣遗物 */
+.board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.board-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.055);
+}
+
+.weapon-card.compact {
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  background: none;
+  text-align: center;
+}
+
+.weapon-art.sm {
+  width: 46px;
+  height: 46px;
+  margin-bottom: 2px;
+}
+
+.weapon-card.compact b {
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+
+.weapon-card.compact .weapon-stars {
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+
+.weapon-card.compact em {
+  font-size: 9px;
+}
+
+.board-rating {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #98a0b3;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.board-rating b {
+  font-size: 16px;
+}
+
+.board-sets {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.set-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-size: 9px;
+  color: #c3c9da;
+}
+
+.set-line img {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+}
+
+.set-line em {
+  font-style: normal;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.relic-tile.compact {
+  padding: 6px;
+}
+
+.relic-tile.compact .tile-head {
+  font-size: 9.5px;
+  gap: 3px;
+  min-height: 20px;
+}
+
+.relic-icon.sm {
+  width: 18px;
+  height: 18px;
+}
+
+.relic-tile.compact .tile-sub {
+  font-size: 9px;
+  margin: 1px 0 4px;
+}
+
+.relic-tile.compact .tile-sub b {
+  color: #f0d9a8;
+}
+
+.relic-tile.compact .tile-main {
+  font-size: 9.5px;
+  padding: 3px 0 4px;
+}
+
+.relic-tile.compact .tile-line {
+  font-size: 9px;
+  gap: 2px;
+  padding: 2px 0;
+}
+
+.relic-tile.compact .tile-line em {
+  font-size: 8px;
+  min-width: 12px;
 }
 
 .relic-tile {
