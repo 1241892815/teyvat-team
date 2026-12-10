@@ -743,7 +743,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
               const skills = ['0', '1', '2'].map((k) => d?.skillLevelMap?.[k]).filter(Boolean)
               return (
                 <div
-                  className="char-row"
+                  className={"char-row r" + (a.rarity ?? 5)}
                   key={a.id}
                   onClick={() =>
                     setSelected(
@@ -754,18 +754,29 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                   }
                 >
                   <div className="cell-lv">
-                    <img className="row-ava" src={avatarUrl(a)} alt="" loading="lazy" />
+                    <span className={"ava-wrap r" + (a.rarity ?? 5)}>
+                      <img className="row-ava" src={avatarUrl(a)} alt="" loading="lazy" />
+                    </span>
                     <b>{a.level}</b>
                   </div>
                   <div className="cell-name">
                     <span className="row-name">{d?.name ?? local?.name ?? a.id}</span>
-                    {skills.length > 0 && <span className="row-skills">技能 {skills.join(' ')}</span>}
+                    <span className="row-skills">
+                      {typeof a.actived_constellation_num === 'number' && a.actived_constellation_num > 0 && (
+                        <b className="cnum">{a.actived_constellation_num}命</b>
+                      )}
+                      {skills.length > 0 && <span>技能 {skills.join(' ')}</span>}
+                    </span>
                   </div>
                   <div className="cell-weapon">
                     {d?.weapon ? (
                       <>
-                        <img src={weaponIcon(d.weapon.key)} alt="" loading="lazy" />
-                        <em>{d.weapon.level}</em>
+                        <span className={"wicon r" + (d.weapon.rarity ?? 5)}>
+                          <img src={weaponIcon(d.weapon.key)} alt="" loading="lazy" />
+                        </span>
+                        <em>
+                          Lv.{d.weapon.level} · 精{d.weapon.affixLevel ?? 1}
+                        </em>
                       </>
                     ) : (
                       <i className="ph" />
