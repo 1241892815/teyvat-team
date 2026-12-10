@@ -13,10 +13,10 @@
   /* 列表页可调参数（调试面板会改这几个） */
   --avatar: 35px;
   --name-fs: 12.5px;
-  --skill-fs: 10.5px;
+  --skill-fs: 10px;
   --wicon: 25px;
   --relic-ico: 21px;
-  --panel-fs: 9.5px;
+  --panel-fs: 10.5px;
   --row-pad: 8px;
   --ava-radius: 50%;
   --ava-bg-5: #b16e28;
@@ -25,15 +25,15 @@
   --wicon-bg-5: #c27726;
   --wicon-bg-4: #bb84d5;
   --wicon-bg-3: #5792bc;
-  --pip-w: 3px;
-  --pip-h: 5px;
-  --pip-shift-x: 5px;
-  --pip-shift-y: 2px;
-  --pip-spread: 55deg;
-  --pip-radius: 21px;
-  --ref-w: 5px;
+  --pip-w: 2px;
+  --pip-h: 6px;
+  --pip-shift-x: 3px;
+  --pip-shift-y: 3px;
+  --pip-spread: 48deg;
+  --pip-radius: 29px;
+  --ref-w: 6px;
   --ref-h: 5px;
-  --ref-shift-x: 1px;
+  --ref-shift-x: 3px;
   --sat: env(safe-area-inset-top);
   --sab: env(safe-area-inset-bottom);
 }
@@ -1687,6 +1687,7 @@ button {
   width: 0;
   height: 0;
   pointer-events: none;
+  z-index: 3;
   transform: translate(var(--pip-shift-x), var(--pip-shift-y));
 }
 
@@ -1794,7 +1795,7 @@ button {
   flex-direction: column;
   gap: 2px;
   min-width: 0;
-  padding-left: 8px;
+  padding-left: max(8px, calc(var(--pip-radius) - 18px));
 }
 
 .row-name {
