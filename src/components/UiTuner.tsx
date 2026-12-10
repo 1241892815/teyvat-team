@@ -135,7 +135,9 @@ export function UiTuner({ onClose }: { onClose: () => void }) {
     const root = document.documentElement
     for (const [k, v] of Object.entries(values)) {
       if (k === '--pip-radius') continue
-      root.style.setProperty(k, typeof v === 'number' ? v + 'px' : String(v))
+      const field = ALL.find((f) => f.key === k)
+      const unit = field && field.kind === 'range' ? field.unit ?? 'px' : ''
+      root.style.setProperty(k, typeof v === 'number' ? v + unit : String(v))
     }
     // 自动模式：半径跟着头像大小走，永远贴着头像边缘
     const auto = values['--pip-mode'] !== 'manual'
