@@ -49,11 +49,21 @@ const GROUPS: Group[] = [
     title: '命座片',
     fields: [
       { kind: 'range', key: '--pip-w', label: '宽度', min: 2, max: 10, step: 0.5, def: 3 },
-      { kind: 'range', key: '--pip-h', label: '高度', min: 3, max: 14, step: 0.5, def: 5 },
-      { kind: 'range', key: '--pip-spread', label: '张开角度', min: 15, max: 90, step: 1, def: 55, unit: 'deg' },
+      { kind: 'range', key: '--pip-h', label: '高度', min: 3, max: 14, step: 0.5, def: 7 },
+      { kind: 'range', key: '--pip-spread', label: '张开角度', min: 15, max: 90, step: 1, def: 50, unit: 'deg' },
+      {
+        kind: 'select',
+        key: '--pip-mode',
+        label: '距离模式',
+        options: [
+          { label: '自动贴头像', value: 'auto' },
+          { label: '手动', value: 'manual' },
+        ],
+        def: 'auto',
+      },
       { kind: 'range', key: '--pip-radius', label: '离圆心距离', min: 12, max: 32, step: 1, def: 21 },
-      { kind: 'range', key: '--pip-shift-x', label: '整体X', min: -12, max: 12, step: 1, def: 5 },
-      { kind: 'range', key: '--pip-shift-y', label: '整体Y', min: -12, max: 12, step: 1, def: 2 },
+      { kind: 'range', key: '--pip-shift-x', label: '整体X', min: -12, max: 12, step: 1, def: 0 },
+      { kind: 'range', key: '--pip-shift-y', label: '整体Y', min: -12, max: 12, step: 1, def: 0 },
     ],
   },
   {
@@ -122,9 +132,17 @@ export function UiTuner({ onClose }: { onClose: () => void }) {
   const [tip, setTip] = useState('')
 
   useEffect(() => {
+    const root = document.documentElement
     for (const [k, v] of Object.entries(values)) {
-      document.documentElement.style.setProperty(k, typeof v === 'number' ? v + 'px' : v)
+      if (k === '--pip-radius') continue
+      root.style.setProperty(k, typeof v === 'number' ? v + 'px' : String(v))
     }
+    // 自动模式：半径跟着头像大小走，永远贴着头像边缘
+    const auto = values['--pip-mode'] !== 'manual'
+    root.style.setProperty(
+      '--pip-radius',
+      auto ? 'calc(var(--avatar) / 2 + 3px)' : Number(values['--pip-radius']) + 'px',
+    )
     try {
       localStorage.setItem(KEY, JSON.stringify(values))
     } catch {

@@ -32,12 +32,12 @@
   --wicon-bg-5: #c27726;
   --wicon-bg-4: #bb84d5;
   --wicon-bg-3: #5792bc;
-  --pip-w: 2px;
-  --pip-h: 6px;
-  --pip-shift-x: 3px;
-  --pip-shift-y: 3px;
-  --pip-spread: 48deg;
-  --pip-radius: 29px;
+  --pip-w: 3px;
+  --pip-h: 7px;
+  --pip-shift-x: 0px;
+  --pip-shift-y: 0px;
+  --pip-spread: 50deg;
+  --pip-radius: calc(var(--avatar) / 2 + 3px);
   --ref-w: 6px;
   --ref-h: 5px;
   --ref-shift-x: 3px;
