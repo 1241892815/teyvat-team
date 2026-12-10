@@ -1,11 +1,11 @@
 :root {
-  --bg: #101219;
-  --bg-soft: #171a24;
-  --panel: #1b1f2c;
-  --panel-2: #212637;
-  --line: rgba(255, 255, 255, 0.075);
-  --text: #e9ebf2;
-  --dim: #8f95a8;
+  --bg: #0b1428;
+  --bg-soft: #121e3a;
+  --panel: #17264a;
+  --panel-2: #1c2e58;
+  --line: rgba(120, 158, 232, 0.16);
+  --text: #e8eefc;
+  --dim: #93a5c9;
   --gold: #e9c069;
   --gold-soft: rgba(233, 192, 105, 0.14);
   --danger: #ff7d7d;
@@ -28,9 +28,9 @@ body,
 
 body {
   background:
-    radial-gradient(120% 60% at 8% -8%, rgba(96, 76, 156, 0.28), transparent 60%),
-    radial-gradient(90% 50% at 100% 0%, rgba(38, 92, 120, 0.22), transparent 55%),
-    var(--bg);
+    radial-gradient(120% 60% at 8% -8%, rgba(58, 104, 210, 0.34), transparent 62%),
+    radial-gradient(90% 50% at 100% 0%, rgba(38, 120, 190, 0.24), transparent 58%),
+    linear-gradient(180deg, #0e1a34 0%, #0a1224 100%);
   color: var(--text);
   font-family: system-ui, -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
   font-size: 14px;
@@ -2160,6 +2160,53 @@ button {
 }
 
 /* 三列布局：左侧武器+评级，右侧五件圣遗物 */
+.crit-bars {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.crit-cell {
+  flex: 1;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.crit-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: #93a5c9;
+}
+
+.crit-head b {
+  font-size: 15px;
+  color: #eef3ff;
+}
+
+.crit-cell .bar {
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.crit-cell .bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #6fa8ff, #b8d4ff);
+}
+
+.board-rating.muted b.ph {
+  color: #6f7f9f;
+  font-size: 13px;
+}
+
 .board {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

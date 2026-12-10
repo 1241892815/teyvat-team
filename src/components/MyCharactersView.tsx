@@ -878,6 +878,18 @@ function MyCharSheet({
   }
   const splash = detail.splash ? `https://enka.network/ui/${detail.splash}.png` : ''
   const talentValues = ['0', '1', '2'].map((k) => detail.skillLevelMap?.[k])
+  const rollCount = (key: string) =>
+    pieces.reduce(
+      (sum, p) =>
+        sum +
+        (p.appendPropIdList ?? [])
+          .filter((s) => (s.key ?? '').toLowerCase() === key)
+          .reduce((acc, s) => acc + (s.rolls ?? 0), 0),
+      0,
+    )
+  const critRateRolls = rollCount('critrate_')
+  const critDmgRolls = rollCount('critdmg_')
+  const barWidth = (n: number) => Math.min(100, Math.round((n / 16) * 100)) + '%'
   const talentIconMap = talentIcons(charKey)
   const consIcons = constellationIcons(charKey)
   const consCount = detail.actived_constellation_num ?? 0
@@ -959,6 +971,27 @@ function MyCharSheet({
         </div>
 
         <div className="my-sheet-body">
+          <div className="crit-bars">
+            <div className="crit-cell">
+              <div className="crit-head">
+                <span>暴击</span>
+                <b>{critRateRolls}</b>
+              </div>
+              <div className="bar">
+                <i style={{ width: barWidth(critRateRolls) }} />
+              </div>
+            </div>
+            <div className="crit-cell">
+              <div className="crit-head">
+                <span>爆伤</span>
+                <b>{critDmgRolls}</b>
+              </div>
+              <div className="bar">
+                <i style={{ width: barWidth(critDmgRolls) }} />
+              </div>
+            </div>
+          </div>
+
           <div className="board">
             <div className="board-side">
               {detail.weapon && (
@@ -982,6 +1015,14 @@ function MyCharSheet({
                   <div className="board-rating">
                     <span>圣遗物评级</span>
                     <b className={`relic-grade ${overallTone}`}>{overallGrade}</b>
+                  </div>
+                  <div className="board-rating muted">
+                    <span>流派选择</span>
+                    <b className="ph">—</b>
+                  </div>
+                  <div className="board-rating muted">
+                    <span>总分</span>
+                    <b className="ph">—</b>
                   </div>
                   <div className="board-sets">
                     {[...setCounts.entries()].map(([name, count]) => {
