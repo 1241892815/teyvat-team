@@ -1584,20 +1584,21 @@ button {
 
 .wicon {
   display: inline-flex;
-  padding: 1px;
-  border-radius: 7px;
+  padding: 3px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 .wicon.r5 {
-  background: linear-gradient(160deg, #f7dc9b, #c99b3e);
+  background: linear-gradient(160deg, #e8c98a, #b07f2a);
 }
 
 .wicon.r4 {
-  background: linear-gradient(160deg, #c3a0f7, #7d55c8);
+  background: linear-gradient(160deg, #b291e8, #6a45b8);
 }
 
 .wicon.r3 {
-  background: linear-gradient(160deg, #9fc6f7, #4b7bbd);
+  background: linear-gradient(160deg, #8fb6e8, #3f6aa8);
 }
 
 .wicon img {
@@ -1605,7 +1606,8 @@ button {
   height: 26px;
   object-fit: contain;
   border-radius: 6px;
-  background: var(--panel);
+  background: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
 }
 
 .cnum {

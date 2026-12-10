@@ -53,6 +53,7 @@ interface Gear {
   characters: Record<string, { id: number; name: string }>
   weapons: Record<string, string>
   artifacts: Record<string, string>
+  weaponRarity: Record<string, number>
 }
 const gear = gearRaw as Gear
 
@@ -154,7 +155,7 @@ function buildWeapon(list: Raw[], location: string): Weapon | undefined {
     key,
     ascension: asNumber(item.ascension),
     level: asNumber(item.level, 1),
-    rarity: asNumber(item.rarity, 5),
+    rarity: gear.weaponRarity?.[norm(key)] ?? asNumber(item.rarity, 5),
     affixLevel: asNumber(item.refinement, 1) || undefined,
   }
 }
@@ -218,7 +219,7 @@ function buildWeaponList(list: Raw[]): ImportedWeapon[] {
       key,
       level: asNumber(w.level, 1),
       refinement: asNumber(w.refinement, 1),
-      rarity: asNumber(w.rarity, 5),
+      rarity: gear.weaponRarity?.[norm(key)] ?? asNumber(w.rarity, 5),
       location: asString(w.location),
     }
   })
