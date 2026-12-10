@@ -48,16 +48,6 @@ import { isNativeApp } from '../lib/updater'
 
 const GEAR = gearRaw as { characters: Record<string, { id: number; name: string }> }
 
-// 命座小圆点贴着头像右侧的弧形偏移（x, y）
-const ARC_PIPS: [number, number][] = [
-  [0, 1],
-  [3, 6],
-  [5, 12],
-  [5, 19],
-  [3, 25],
-  [0, 30],
-]
-
 const STAT_PATHS: Record<string, string> = {
   atk: 'M4 20l7-7m-1.4-4.6L19 3l2 2-5.4 9.4M9 9l6 6',
   crit: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L3 9.5l6.3-.8z',
@@ -808,11 +798,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                     <b>{a.level}</b>
                     <div className="cons-pips" title={"命座 " + (a.actived_constellation_num ?? 0)}>
                       {[0, 1, 2, 3, 4, 5].map((i) => (
-                        <i
-                          key={i}
-                          className={i < (a.actived_constellation_num ?? 0) ? 'on' : ''}
-                          style={{ left: ARC_PIPS[i][0] + 'px', top: ARC_PIPS[i][1] + 'px' }}
-                        />
+                        <i key={i} className={i < (a.actived_constellation_num ?? 0) ? 'on' : ''} />
                       ))}
                     </div>
                   </div>
