@@ -687,7 +687,11 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
               </summary>
               {items.map((w, i) => (
                 <div className="list-row" key={w.key + i}>
-                  {weaponIcon(w.key) && <LazyIcon className="gear-icon small" src={weaponIcon(w.key)} />}
+                  {weaponIcon(w.key) && (
+                    <span className={"wicon lg r" + (w.rarity ?? 5)}>
+                      <LazyIcon src={weaponIcon(w.key)} />
+                    </span>
+                  )}
                   <span className="list-main">
                     {w.name}
                     <em>
@@ -734,6 +738,17 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                     <em>
                       +{a.level} · {a.mainStat}
                     </em>
+                    <span className="sub-stats">
+                      {(a.substats ?? []).map((s, si) => (
+                        <span className="sub-stat" key={si}>
+                          {s.name}
+                          <b>
+                            {s.key.endsWith("_") ? s.value.toFixed(1) + "%" : Math.round(s.value)}
+                          </b>
+                          {s.rolls > 0 && <i>{"●".repeat(Math.min(4, s.rolls))}</i>}
+                        </span>
+                      ))}
+                    </span>
                   </span>
                   <span className="list-side cv">{a.cv.toFixed(1)}</span>
                 </div>

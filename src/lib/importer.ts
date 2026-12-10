@@ -20,6 +20,13 @@ export interface ImportedWeapon {
   location: string
 }
 
+export interface ImportedSubstat {
+  name: string
+  key: string
+  value: number
+  rolls: number
+}
+
 export interface ImportedArtifact {
   setName: string
   setKey: string
@@ -30,6 +37,7 @@ export interface ImportedArtifact {
   mainStat: string
   cv: number
   location: string
+  substats: ImportedSubstat[]
 }
 
 export interface ImportBundle {
@@ -257,6 +265,12 @@ function buildArtifactList(list: Raw[]): ImportedArtifact[] {
       mainStat: statName(a.mainStatKey),
       cv: Math.round(cv * 10) / 10,
       location: asString(a.location),
+      substats: substats.map((s) => ({
+        name: statName(s.key),
+        key: asString(s.key),
+        value: asNumber(s.value),
+        rolls: Array.isArray(s.rolls) ? (s.rolls as unknown[]).length : 0,
+      })),
     }
   })
 }
