@@ -794,8 +794,8 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                   <div className="cell-lv">
                     <span className={"ava-bg r" + (a.rarity ?? 5)}>
                       <LazyIcon className="row-ava" src={avatarUrl(a)} />
+                      <b className="alv">{a.level}</b>
                     </span>
-                    <b>{a.level}</b>
                     <div className="cons-pips" title={"命座 " + (a.actived_constellation_num ?? 0)}>
                       {[0, 1, 2, 3, 4, 5].map((i) => (
                         <i key={i} className={i < (a.actived_constellation_num ?? 0) ? 'on' : ''} />
