@@ -53,6 +53,31 @@ const STAT_PATHS: Record<string, string> = {
   er: 'M13 2L4 14h6l-1 8 9-12h-6z',
 }
 
+/** 图标加载失败自动重试一次（Enka 并发多时会偶发失败） */
+function LazyIcon({ src, className, alt = '' }: { src: string; className?: string; alt?: string }) {
+  const [current, setCurrent] = useState(src)
+  const tried = useRef(false)
+  useEffect(() => {
+    setCurrent(src)
+    tried.current = false
+  }, [src])
+  if (!src) return null
+  return (
+    <img
+      className={className}
+      src={current}
+      alt={alt}
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        if (tried.current) return
+        tried.current = true
+        window.setTimeout(() => setCurrent(src + (src.includes('?') ? '&' : '?') + 'r=1'), 1200)
+      }}
+    />
+  )
+}
+
 function StatIcon({ kind }: { kind: 'atk' | 'crit' | 'er' }) {
   return (
     <svg className="stat-icon" viewBox="0 0 24 24" aria-hidden>
@@ -755,7 +780,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                 >
                   <div className="cell-lv">
                     <span className={"ava-wrap r" + (a.rarity ?? 5)}>
-                      <img className="row-ava" src={avatarUrl(a)} alt="" loading="lazy" />
+                      <LazyIcon className="row-ava" src={avatarUrl(a)} />
                     </span>
                     <b>{a.level}</b>
                   </div>
@@ -772,7 +797,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                     {d?.weapon ? (
                       <>
                         <span className={"wicon r" + (d.weapon.rarity ?? 5)}>
-                          <img src={weaponIcon(d.weapon.key)} alt="" loading="lazy" />
+                          <LazyIcon src={weaponIcon(d.weapon.key)} />
                         </span>
                         <em>
                           Lv.{d.weapon.level} · 精{d.weapon.affixLevel ?? 1}
@@ -785,7 +810,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                   <div className="cell-relic">
                     <div className="relic-icons">
                       {setIcons.slice(0, 2).map((src, i) => (
-                        <img key={i} src={src} alt="" loading="lazy" />
+                        <LazyIcon key={i} src={src} />
                       ))}
                     </div>
                     {grade && <b className={`list-grade g-${grade.toLowerCase()}`}>{grade}</b>}
