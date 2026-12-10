@@ -11,28 +11,29 @@
   --danger: #ff7d7d;
   --radius: 14px;
   /* 列表页可调参数（调试面板会改这几个） */
-  --avatar: 34px;
+  --avatar: 35px;
   --name-fs: 12.5px;
-  --skill-fs: 10px;
-  --wicon: 26px;
-  --pip: 3px;
-  --relic-ico: 22px;
+  --skill-fs: 10.5px;
+  --wicon: 25px;
+  --relic-ico: 21px;
   --panel-fs: 9.5px;
-  --row-pad: 7px;
-  --ava-radius: 10px;
-  --ava-bg-5: #c99b3e;
-  --ava-bg-4: #7d55c8;
-  --ava-bg-3: #4b7bbd;
-  --wicon-bg-5: #b07f2a;
-  --wicon-bg-4: #6a45b8;
-  --wicon-bg-3: #3f6aa8;
+  --row-pad: 8px;
+  --ava-radius: 50%;
+  --ava-bg-5: #b16e28;
+  --ava-bg-4: #876dae;
+  --ava-bg-3: #5593bc;
+  --wicon-bg-5: #c27726;
+  --wicon-bg-4: #bb84d5;
+  --wicon-bg-3: #5792bc;
   --pip-w: 3px;
-  --pip-h: 8px;
-  --pip-shift-x: 0px;
-  --pip-shift-y: 0px;
-  --ref-w: 10px;
-  --ref-h: 3px;
-  --ref-shift-x: 0px;
+  --pip-h: 5px;
+  --pip-shift-x: 5px;
+  --pip-shift-y: 2px;
+  --pip-spread: 55deg;
+  --pip-radius: 21px;
+  --ref-w: 5px;
+  --ref-h: 5px;
+  --ref-shift-x: 1px;
   --sat: env(safe-area-inset-top);
   --sab: env(safe-area-inset-bottom);
 }
@@ -1501,6 +1502,54 @@ button {
   border: 1px solid var(--line);
 }
 
+.tuner-group {
+  margin-bottom: 4px;
+}
+
+.tuner-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 7px 2px;
+  border: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  background: none;
+  color: #dbe5fb;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.tuner-group-head em {
+  font-style: normal;
+  font-size: 10px;
+  color: #8ba0c8;
+}
+
+.tuner-row select {
+  width: 100%;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eefc;
+  border: 1px solid var(--line);
+  font-size: 11px;
+}
+
+.tuner-row input[type='color'] {
+  width: 100%;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: none;
+}
+
+.tuner-row b.mono {
+  font-size: 9px;
+  color: #9fb0d0;
+}
+
 .tuner-head {
   display: flex;
   align-items: center;
@@ -1553,7 +1602,7 @@ button {
 
 .list-head {
   display: grid;
-  grid-template-columns: 36px 1fr 32px 10px 54px 62px;
+  grid-template-columns: 36px 92px 30px 10px 50px 62px 1fr;
   gap: 4px;
   padding: 12px 4px 6px;
   font-size: 10.5px;
@@ -1567,7 +1616,7 @@ button {
 
 .char-row {
   display: grid;
-  grid-template-columns: 36px 1fr 32px 10px 54px 62px;
+  grid-template-columns: 36px 92px 30px 10px 50px 62px 1fr;
   gap: 4px;
   align-items: center;
   padding: var(--row-pad) 4px;
@@ -1613,37 +1662,40 @@ button {
   background: rgba(10, 18, 36, 0.5);
 }
 
+/* 命座片：绕头像圆心按角度展开 */
 .cons-pips {
   position: absolute;
-  left: 100%;
-  top: 0;
-  height: var(--avatar);
-  margin-left: -5px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  align-items: flex-start;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
   pointer-events: none;
   transform: translate(var(--pip-shift-x), var(--pip-shift-y));
 }
 
 .cons-pips i {
+  position: absolute;
+  left: 0;
+  top: 0;
   width: var(--pip-w);
   height: var(--pip-h);
+  margin-left: calc(var(--pip-w) / -2);
+  margin-top: calc(var(--pip-h) / -2);
   border-radius: 999px;
   background: rgba(140, 175, 235, 0.32);
+  transform: rotate(calc(90deg + var(--a))) translateY(calc(-1 * var(--pip-radius))) rotate(calc(-90deg - var(--a)));
 }
 
 .cons-pips i.on {
-  background: rgba(198, 221, 255, 0.9);
+  background: rgba(198, 221, 255, 0.92);
 }
 
-.cons-pips i:nth-child(1) { margin-left: 0; }
-.cons-pips i:nth-child(2) { margin-left: 2px; }
-.cons-pips i:nth-child(3) { margin-left: 3.5px; }
-.cons-pips i:nth-child(4) { margin-left: 3.5px; }
-.cons-pips i:nth-child(5) { margin-left: 2px; }
-.cons-pips i:nth-child(6) { margin-left: 0; }
+.cons-pips i:nth-child(1) { --a: calc(var(--pip-spread) * -1); }
+.cons-pips i:nth-child(2) { --a: calc(var(--pip-spread) * -0.6); }
+.cons-pips i:nth-child(3) { --a: calc(var(--pip-spread) * -0.2); }
+.cons-pips i:nth-child(4) { --a: calc(var(--pip-spread) * 0.2); }
+.cons-pips i:nth-child(5) { --a: calc(var(--pip-spread) * 0.6); }
+.cons-pips i:nth-child(6) { --a: calc(var(--pip-spread) * 1); }
 
 .refine-pips {
   display: flex;
