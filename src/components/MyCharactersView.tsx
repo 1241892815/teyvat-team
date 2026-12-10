@@ -722,8 +722,10 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
 
           <div className="list-head">
             <span>等级</span>
+            <span />
             <span>名称/技能</span>
             <span>武器</span>
+            <span />
             <span>圣遗物</span>
             <span>面板</span>
           </div>
@@ -779,10 +781,15 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                   }
                 >
                   <div className="cell-lv">
-                    <span className={"ava-wrap r" + (a.rarity ?? 5)}>
+                    <span className={"ava-bg r" + (a.rarity ?? 5)}>
                       <LazyIcon className="row-ava" src={avatarUrl(a)} />
                     </span>
                     <b>{a.level}</b>
+                  </div>
+                  <div className="cons-pips" title={"命座 " + (a.actived_constellation_num ?? 0)}>
+                    {[0, 1, 2, 3, 4, 5].map((i) => (
+                      <i key={i} className={i < (a.actived_constellation_num ?? 0) ? 'on' : ''} />
+                    ))}
                   </div>
                   <div className="cell-name">
                     <span className="row-name">{d?.name ?? local?.name ?? a.id}</span>
@@ -799,13 +806,16 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                         <span className={"wicon r" + (d.weapon.rarity ?? 5)}>
                           <LazyIcon src={weaponIcon(d.weapon.key)} />
                         </span>
-                        <em>
-                          Lv.{d.weapon.level} · 精{d.weapon.affixLevel ?? 1}
-                        </em>
+                        <em>Lv.{d.weapon.level}</em>
                       </>
                     ) : (
                       <i className="ph" />
                     )}
+                  </div>
+                  <div className="refine-pips" title={"精炼 " + (d?.weapon?.affixLevel ?? 1)}>
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <i key={i} className={i < (d?.weapon?.affixLevel ?? 1) ? 'on' : ''} />
+                    ))}
                   </div>
                   <div className="cell-relic">
                     <div className="relic-icons">
