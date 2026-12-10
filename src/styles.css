@@ -1436,6 +1436,12 @@ button {
   color: #9aa2b8;
 }
 
+.acct-info .acct-uid {
+  font-size: 13.5px;
+  color: #dbe5fb;
+  letter-spacing: 0.02em;
+}
+
 .acct-stats {
   display: flex;
   gap: 16px;

@@ -705,8 +705,10 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
               {savedAvatar ? <img src={savedAvatar} alt="" /> : <span>?</span>}
             </div>
             <div className="acct-info">
-              <b>{binding?.nickname && !binding.nickname.startsWith('导入') ? binding.nickname : '我的角色'}</b>
-              <span>UID {binding?.uid || '—'}</span>
+              {binding?.nickname && !binding.nickname.startsWith('导入') && (
+                <b>{binding.nickname}</b>
+              )}
+              <span className="acct-uid">UID {binding?.uid || '—'}</span>
             </div>
             <div className="acct-stats">
               <div>
