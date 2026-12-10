@@ -49,9 +49,43 @@ import { isNativeApp } from '../lib/updater'
 const GEAR = gearRaw as { characters: Record<string, { id: number; name: string }> }
 
 const STAT_PATHS: Record<string, string> = {
+  hp: 'M12 20s-7-4.6-7-9.4A4.1 4.1 0 0 1 12 7.6a4.1 4.1 0 0 1 7 3C19 15.4 12 20 12 20z',
   atk: 'M4 20l7-7m-1.4-4.6L19 3l2 2-5.4 9.4M9 9l6 6',
-  crit: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L3 9.5l6.3-.8z',
+  def: 'M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z',
+  em: 'M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z',
+  crit: 'M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1-5.6 3.1 1.2-6.2L4.6 9.5l6.3-.8z',
+  critdmg: 'M12 2l1.8 4.4L18 4l-2.4 4.2L20 10l-4.4 1.8L18 16l-4.2-2.4L12 18l-1.8-4.4L6 16l2.4-4.2L4 10l4.4-1.8L6 4l4.2 2.4z',
   er: 'M13 2L4 14h6l-1 8 9-12h-6z',
+  heal: 'M12 4v16M4 12h16',
+  dmg: 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z',
+  phys: 'M5 19l9-9m0 0l3-3 3 3-3 3m-3-3l-3 3',
+}
+
+/** 中文词条名 → 图标 key */
+const STAT_GLYPH: [string, string][] = [
+  ['生命', 'hp'],
+  ['攻击', 'atk'],
+  ['防御', 'def'],
+  ['精通', 'em'],
+  ['暴击率', 'crit'],
+  ['暴击伤害', 'critdmg'],
+  ['充能', 'er'],
+  ['治疗', 'heal'],
+  ['物理', 'phys'],
+  ['元素伤害', 'dmg'],
+]
+
+function statGlyph(name: string): string {
+  for (const [key, glyph] of STAT_GLYPH) if (name.includes(key)) return glyph
+  return 'dmg'
+}
+
+function StatGlyph({ name }: { name: string }) {
+  return (
+    <svg className="stat-glyph" viewBox="0 0 24 24" aria-hidden>
+      <path d={STAT_PATHS[statGlyph(name)] ?? STAT_PATHS.dmg} />
+    </svg>
+  )
 }
 
 /** 图标加载失败自动重试一次（Enka 并发多时会偶发失败） */
@@ -139,7 +173,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
       list.push(w)
       map.set(t, list)
     }
-    const order = ['单手剑', '双手剑', '长柄武器', '弓', '法器', '其他']
+    const order = ['单手剑', '双手剑', '弓', '法器', '长柄武器', '其他']
     for (const list of map.values()) list.sort((a, b) => b.rarity - a.rarity || b.level - a.level)
     return [...map.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
   }, [bundle, query])
@@ -740,6 +774,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                     </span>
                     <span className="sub-stats">
                       <span className="sub-stat main">
+                        <StatGlyph name={a.mainStat} />
                         {a.mainStat}
                         <b>
                           {(a.mainKey ?? "").endsWith("_")
@@ -749,6 +784,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                       </span>
                       {(a.substats ?? []).map((s, si) => (
                         <span className="sub-stat" key={si}>
+                          <StatGlyph name={s.name} />
                           {s.name}
                           <b>
                             {s.key.endsWith("_") ? s.value.toFixed(1) + "%" : Math.round(s.value)}
@@ -1206,18 +1242,24 @@ function MyCharSheet({
                     <b>+{p.level}</b> · {score.cv.toFixed(1)}
                   </div>
                   <div className="tile-main">
-                    <span>{propName(p.mainPropId)}</span>
+                    <span>
+                      <StatGlyph name={propName(p.mainPropId)} />
+                      {propName(p.mainPropId)}
+                    </span>
                     <b>{mainPct ? `${mainValue.toFixed(1)}%` : Math.round(mainValue)}</b>
                   </div>
                   {(p.appendPropIdList ?? []).map((s, i) => (
                     <div className="tile-line" key={i}>
-                      <span>{s.appendPropId}</span>
+                      <span>
+                        <StatGlyph name={s.appendPropId} />
+                        {s.appendPropId}
+                        {s.rolls ? <em className="roll">{roman[s.rolls] ?? s.rolls}</em> : null}
+                      </span>
                       <b>
                         {(s.key ?? '').endsWith('_')
                           ? `${s.statValue.toFixed(1)}%`
                           : Math.round(s.statValue)}
                       </b>
-                      {s.rolls ? <em>{roman[s.rolls] ?? s.rolls}</em> : null}
                     </div>
                   ))}
                 </div>
