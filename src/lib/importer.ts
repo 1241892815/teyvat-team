@@ -12,6 +12,8 @@ import type { Character } from './types'
 export interface ImportedWeapon {
   name: string
   key: string
+  /** 武器种类：单手剑/双手剑/长柄武器/弓/法器 */
+  type: string
   level: number
   refinement: number
   rarity: number
@@ -54,6 +56,7 @@ interface Gear {
   weapons: Record<string, string>
   artifacts: Record<string, string>
   weaponRarity: Record<string, number>
+  weaponType: Record<string, string>
 }
 const gear = gearRaw as Gear
 
@@ -217,6 +220,7 @@ function buildWeaponList(list: Raw[]): ImportedWeapon[] {
     return {
       name: gear.weapons[norm(key)] ?? prettify(key),
       key,
+      type: gear.weaponType?.[norm(key)] ?? '其他',
       level: asNumber(w.level, 1),
       refinement: asNumber(w.refinement, 1),
       rarity: gear.weaponRarity?.[norm(key)] ?? asNumber(w.rarity, 5),

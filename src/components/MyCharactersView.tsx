@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   artifactScore,
   loadAccount,
@@ -102,6 +102,7 @@ async function readFileText(file: File): Promise<string> {
 function byKeyName(key: string): string {
   if (!key) return ''
   const norm = key.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (norm === 'traveler') return '旅行者'
   return GEAR.characters[norm]?.name ?? key
 }
 
@@ -126,6 +127,35 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
   } | null>(null)
   const [subTab, setSubTab] = useState<'chars' | 'weapons' | 'artifacts' | 'achievements'>('chars')
   const [tunerOpen, setTunerOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const weaponGroups = useMemo(() => {
+    if (!bundle) return [] as [string, ImportedWeapon[]][]
+    const q = query.trim()
+    const map = new Map<string, ImportedWeapon[]>()
+    for (const w of bundle.weapons) {
+      if (q && !w.name.includes(q)) continue
+      const t = w.type || '其他'
+      const list = map.get(t) ?? []
+      list.push(w)
+      map.set(t, list)
+    }
+    const order = ['单手剑', '双手剑', '长柄武器', '弓', '法器', '其他']
+    for (const list of map.values()) list.sort((a, b) => b.rarity - a.rarity || b.level - a.level)
+    return [...map.entries()].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+  }, [bundle, query])
+  const artifactGroups = useMemo(() => {
+    if (!bundle) return [] as [string, ImportedArtifact[]][]
+    const q = query.trim()
+    const map = new Map<string, ImportedArtifact[]>()
+    for (const a of bundle.artifacts) {
+      if (q && !a.setName.includes(q)) continue
+      const list = map.get(a.setName) ?? []
+      list.push(a)
+      map.set(a.setName, list)
+    }
+    for (const list of map.values()) list.sort((x, y) => y.cv - x.cv)
+    return [...map.entries()].sort((a, b) => b[1].length - a[1].length)
+  }, [bundle, query])
   const [qrImage, setQrImage] = useState('')
   const [qrState, setQrState] = useState('')
   const qrTimer = useRef(0)
@@ -643,51 +673,73 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
 
       {subTab === 'weapons' && bundle && (
         <div className="list-block">
-          {[...bundle.weapons]
-            .sort((a, b) => b.rarity - a.rarity || b.level - a.level)
-            .map((w, i) => (
-              <div className="list-row" key={`${w.name}-${i}`}>
-                {weaponIcon(w.key) && <img className="gear-icon small" src={weaponIcon(w.key)} alt="" />}
-                <span className="list-main">
-                  {w.name}
-                  <em>
-                    R{w.rarity} · Lv.{w.level}
-                    {w.refinement > 1 ? ` · 精炼 ${w.refinement}` : ''}
-                  </em>
-                </span>
-                <span className="list-side">{byKeyName(w.location)}</span>
-              </div>
-            ))}
+          <input
+            className="search-box"
+            placeholder="搜索武器名"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {weaponGroups.map(([type, items], gi) => (
+            <details className="grp" key={type} open={query !== '' || gi === 0}>
+              <summary>
+                <span>{type}</span>
+                <em>{items.length}</em>
+              </summary>
+              {items.map((w, i) => (
+                <div className="list-row" key={w.key + i}>
+                  {weaponIcon(w.key) && <LazyIcon className="gear-icon small" src={weaponIcon(w.key)} />}
+                  <span className="list-main">
+                    {w.name}
+                    <em>
+                      R{w.rarity} · Lv.{w.level}
+                      {w.refinement > 1 ? " · 精" + w.refinement : ""}
+                    </em>
+                  </span>
+                  <span className="list-side">{byKeyName(w.location)}</span>
+                </div>
+              ))}
+            </details>
+          ))}
           <div className="tail-space" />
         </div>
       )}
 
       {subTab === 'artifacts' && bundle && (
         <div className="list-block">
-          {[...bundle.artifacts]
-            .sort((a, b) => b.cv - a.cv)
-            .slice(0, 300)
-            .map((a, i) => (
-              <div className="list-row" key={`${a.setName}-${a.slot}-${i}`}>
-                {relicIcon(a.setKey, (a.slotKey as 'flower') || 'flower') && (
-                  <img
-                    className="relic-icon"
-                    src={relicIcon(a.setKey, (a.slotKey as 'flower') || 'flower')}
-                    alt=""
-                  />
+          <input
+            className="search-box"
+            placeholder="搜索套装名"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          {artifactGroups.map(([setName, items], gi) => (
+            <details className="grp" key={setName} open={query !== '' || gi === 0}>
+              <summary>
+                {relicIcon(items[0]?.setKey, 'flower') && (
+                  <LazyIcon className="relic-icon" src={relicIcon(items[0]?.setKey, 'flower')} />
                 )}
-                <span className="list-main">
-                  {a.setName}
-                  <em>
-                    {a.slot} · +{a.level} · {a.mainStat}
-                  </em>
-                </span>
-                <span className="list-side cv">{a.cv.toFixed(1)}</span>
-              </div>
-            ))}
-          {bundle.artifacts.length > 300 && (
-            <p className="hint">共 {bundle.artifacts.length} 件，按暴击价值取前 300 件显示</p>
-          )}
+                <span>{setName}</span>
+                <em>{items.length}</em>
+              </summary>
+              {items.map((a, i) => (
+                <div className="list-row" key={a.setName + a.slot + i}>
+                  {relicIcon(a.setKey, (a.slotKey as 'flower') || 'flower') && (
+                    <LazyIcon
+                      className="relic-icon"
+                      src={relicIcon(a.setKey, (a.slotKey as 'flower') || 'flower')}
+                    />
+                  )}
+                  <span className="list-main">
+                    {a.slot}
+                    <em>
+                      +{a.level} · {a.mainStat}
+                    </em>
+                  </span>
+                  <span className="list-side cv">{a.cv.toFixed(1)}</span>
+                </div>
+              ))}
+            </details>
+          ))}
           <div className="tail-space" />
         </div>
       )}

@@ -1351,6 +1351,67 @@ button {
   padding-top: 4px;
 }
 
+.search-box {
+  width: 100%;
+  margin: 2px 0 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.06);
+  color: #e8eefc;
+  font-size: 12px;
+  outline: none;
+}
+
+.search-box::placeholder {
+  color: #8095bb;
+}
+
+.grp {
+  margin-bottom: 4px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.grp summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.055);
+  font-size: 12px;
+  color: #e2e9f8;
+  list-style: none;
+  cursor: pointer;
+}
+
+.grp summary::-webkit-details-marker {
+  display: none;
+}
+
+.grp summary::after {
+  content: '▾';
+  margin-left: auto;
+  font-size: 10px;
+  color: #8ba0c8;
+  transition: transform 0.15s;
+}
+
+.grp:not([open]) summary::after {
+  transform: rotate(-90deg);
+}
+
+.grp summary span {
+  flex: 1;
+}
+
+.grp summary em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--gold);
+}
+
 .list-row {
   display: flex;
   align-items: center;
@@ -1367,6 +1428,9 @@ button {
   gap: 2px;
   color: #dfe3ee;
   min-width: 0;
+  flex: 1;
+  margin-left: 4px;
+  text-align: left;
 }
 
 .list-main em {
