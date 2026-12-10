@@ -817,8 +817,8 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                       <>
                         <span className={"wicon r" + (d.weapon.rarity ?? 5)}>
                           <LazyIcon src={weaponIcon(d.weapon.key)} />
+                          <b className="wlv">{d.weapon.level}</b>
                         </span>
-                        <em>Lv.{d.weapon.level}</em>
                       </>
                     ) : (
                       <i className="ph" />
