@@ -35,6 +35,7 @@ export interface ImportedArtifact {
   level: number
   rarity: number
   mainStat: string
+  mainKey: string
   cv: number
   location: string
   substats: ImportedSubstat[]
@@ -263,6 +264,7 @@ function buildArtifactList(list: Raw[]): ImportedArtifact[] {
       level: asNumber(a.level),
       rarity: asNumber(a.rarity, 5),
       mainStat: statName(a.mainStatKey),
+      mainKey: asString(a.mainStatKey),
       cv: Math.round(cv * 10) / 10,
       location: asString(a.location),
       substats: substats.map((s) => ({

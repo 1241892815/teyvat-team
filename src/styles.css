@@ -18,13 +18,13 @@
   --relic-ico: 21px;
   --panel-fs: 10.5px;
   --row-pad: 8px;
-  --col-gap: 20px;
-  --col-lv: 39px;
-  --col-name: 108px;
+  --col-gap: 6px;
+  --col-lv: 37px;
+  --col-name: 96px;
   --col-weapon: 27px;
-  --col-ref: 24px;
-  --col-relic: 90px;
-  --col-panel: 100px;
+  --col-ref: 12px;
+  --col-relic: 62px;
+  --col-panel: 78px;
   --ava-radius: 50%;
   --ava-bg-5: #b16e28;
   --ava-bg-4: #876dae;
@@ -1457,11 +1457,17 @@ button {
 }
 
 .wicon.lg {
-  width: calc(var(--wicon) + 8px);
-  height: calc(var(--wicon) + 8px);
+  width: calc(var(--wicon) + 6px);
+  height: calc(var(--wicon) + 6px);
+  max-width: 100%;
   padding: 3px;
   border-radius: 9px;
   flex: none;
+  box-sizing: border-box;
+}
+
+.wicon.lg img {
+  max-width: 100%;
 }
 
 .wicon.lg img {
@@ -1492,9 +1498,31 @@ button {
 
 .sub-stat i {
   font-style: normal;
-  font-size: 7px;
+  font-size: 8px;
   color: var(--gold);
-  letter-spacing: -0.5px;
+  font-weight: 700;
+}
+
+.sub-stat.main b {
+  color: #fff;
+}
+
+.sub-stat.main {
+  color: #e2e9f8;
+}
+
+.relic-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: #e8eefc;
+}
+
+.relic-title em {
+  font-style: normal;
+  font-size: 10px;
+  color: #8ba0c8;
 }
 
 .list-side.cv {
@@ -1821,7 +1849,20 @@ button {
 }
 
 .cons-pips i.on {
-  background: rgba(198, 221, 255, 0.92);
+  background: var(--ava-bg-5);
+}
+
+/* 命座片填充色跟星级走 */
+.cons-pips.r5 i.on {
+  background: var(--ava-bg-5);
+}
+
+.cons-pips.r4 i.on {
+  background: var(--ava-bg-4);
+}
+
+.cons-pips.r3 i.on {
+  background: var(--ava-bg-3);
 }
 
 .cons-pips i:nth-child(1) { --a: calc(var(--pip-spread) * -1); }

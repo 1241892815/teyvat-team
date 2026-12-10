@@ -734,18 +734,26 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                     />
                   )}
                   <span className="list-main">
-                    {a.slot}
-                    <em>
-                      +{a.level} · {a.mainStat}
-                    </em>
+                    <span className="relic-title">
+                      {a.slot}
+                      <em>+{a.level}</em>
+                    </span>
                     <span className="sub-stats">
+                      <span className="sub-stat main">
+                        {a.mainStat}
+                        <b>
+                          {(a.mainKey ?? "").endsWith("_")
+                            ? mainStatValue(a.mainKey, a.level, a.rarity).toFixed(1) + "%"
+                            : Math.round(mainStatValue(a.mainKey, a.level, a.rarity))}
+                        </b>
+                      </span>
                       {(a.substats ?? []).map((s, si) => (
                         <span className="sub-stat" key={si}>
                           {s.name}
                           <b>
                             {s.key.endsWith("_") ? s.value.toFixed(1) + "%" : Math.round(s.value)}
                           </b>
-                          {s.rolls > 0 && <i>{"●".repeat(Math.min(4, s.rolls))}</i>}
+                          {s.rolls > 0 && <i>×{s.rolls}</i>}
                         </span>
                       ))}
                     </span>
@@ -863,10 +871,24 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
                       <LazyIcon className="row-ava" src={avatarUrl(a)} />
                       <b className="alv">{a.level}</b>
                     </span>
-                    <div className="cons-pips" title={"命座 " + (a.actived_constellation_num ?? 0)}>
-                      {[0, 1, 2, 3, 4, 5].map((i) => (
-                        <i key={i} className={i < (a.actived_constellation_num ?? 0) ? 'on' : ''} />
-                      ))}
+                    <div
+                      className={"cons-pips r" + (a.rarity ?? 5)}
+                      title={"命座 " + (a.actived_constellation_num ?? 0)}
+                    >
+                      {[0, 1, 2, 3, 4, 5].map((i) => {
+                        const lit = i < (a.actived_constellation_num ?? 0)
+                        return (
+                          <i
+                            key={i}
+                            className={lit ? 'on' : ''}
+                            style={
+                              lit
+                                ? { background: 'var(--ava-bg-' + (a.rarity ?? 5) + ')' }
+                                : undefined
+                            }
+                          />
+                        )
+                      })}
                     </div>
                   </div>
                   <div className="cell-name">
