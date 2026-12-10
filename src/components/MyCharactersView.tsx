@@ -42,6 +42,7 @@ import {
   weaponIcon,
 } from '../lib/panel'
 import { createQrLogin, hasStoken, pollQrLogin } from '../lib/qrlogin'
+import { UiTuner } from './UiTuner'
 import QRCode from 'qrcode'
 import { isNativeApp } from '../lib/updater'
 
@@ -134,6 +135,7 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
     achievements: { done: number; total: number }
   } | null>(null)
   const [subTab, setSubTab] = useState<'chars' | 'weapons' | 'artifacts' | 'achievements'>('chars')
+  const [tunerOpen, setTunerOpen] = useState(false)
   const [qrImage, setQrImage] = useState('')
   const [qrState, setQrState] = useState('')
   const qrTimer = useRef(0)
@@ -731,6 +733,14 @@ export function MyCharactersView({ roster, notify, onSyncOwned, travelerGender }
               </div>
             </div>
           </div>
+
+          <div className="tuner-toggle">
+            <button className="chip small" onClick={() => setTunerOpen((v) => !v)}>
+              UI 调参
+            </button>
+          </div>
+
+          {tunerOpen && <UiTuner onClose={() => setTunerOpen(false)} />}
 
           <div className="list-head">
             <span>等级</span>

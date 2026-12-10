@@ -10,6 +10,15 @@
   --gold-soft: rgba(233, 192, 105, 0.14);
   --danger: #ff7d7d;
   --radius: 14px;
+  /* 列表页可调参数（调试面板会改这几个） */
+  --avatar: 34px;
+  --name-fs: 12.5px;
+  --skill-fs: 10px;
+  --wicon: 26px;
+  --pip: 3px;
+  --relic-ico: 22px;
+  --panel-fs: 9.5px;
+  --row-pad: 7px;
   --sat: env(safe-area-inset-top);
   --sab: env(safe-area-inset-bottom);
 }
@@ -1464,6 +1473,70 @@ button {
   color: #9aa2b8;
 }
 
+.tuner-toggle {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0;
+}
+
+.tuner {
+  margin: 4px 0 10px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(10, 18, 38, 0.85);
+  border: 1px solid var(--line);
+}
+
+.tuner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tuner-head b {
+  font-size: 12.5px;
+  color: var(--gold);
+}
+
+.tuner-row {
+  display: grid;
+  grid-template-columns: 76px 1fr 38px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 11px;
+  color: #a9b8d6;
+}
+
+.tuner-row input[type='range'] {
+  width: 100%;
+  accent-color: var(--gold);
+}
+
+.tuner-row b {
+  text-align: right;
+  color: #eef3ff;
+}
+
+.tuner-actions {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+
+.tuner-out {
+  width: 100%;
+  height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cfd9ef;
+  font-size: 10px;
+  resize: none;
+}
+
 .list-head {
   display: grid;
   grid-template-columns: 36px 1fr 32px 10px 54px 62px;
@@ -1483,7 +1556,7 @@ button {
   grid-template-columns: 36px 1fr 32px 10px 54px 62px;
   gap: 4px;
   align-items: center;
-  padding: 7px 4px;
+  padding: var(--row-pad) 4px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.05);
 }
 
@@ -1506,8 +1579,8 @@ button {
 .ava-bg {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: var(--avatar);
+  height: var(--avatar);
   border-radius: 10px;
   padding: 2px;
 }
@@ -1545,8 +1618,8 @@ button {
 
 .cons-pips i {
   position: absolute;
-  width: 3px;
-  height: 3px;
+  width: var(--pip);
+  height: var(--pip);
   border-radius: 50%;
   background: rgba(140, 175, 235, 0.32);
 }
@@ -1618,8 +1691,8 @@ button {
 }
 
 .wicon img {
-  width: 26px;
-  height: 26px;
+  width: var(--wicon);
+  height: var(--wicon);
   object-fit: contain;
   border-radius: 6px;
   background: transparent;
@@ -1647,7 +1720,7 @@ button {
 }
 
 .row-name {
-  font-size: 12.5px;
+  font-size: var(--name-fs);
   color: #eef1f8;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1662,7 +1735,7 @@ button {
   padding: 2px 8px;
   border-radius: 7px;
   background: rgba(255, 255, 255, 0.075);
-  font-size: 10px;
+  font-size: var(--skill-fs);
   color: #a9b8d6;
   white-space: nowrap;
   overflow: hidden;
@@ -1708,8 +1781,8 @@ button {
 }
 
 .relic-icons img {
-  width: 22px;
-  height: 22px;
+  width: var(--relic-ico);
+  height: var(--relic-ico);
   border-radius: 50%;
   margin-left: -6px;
   background: rgba(255, 255, 255, 0.06);
@@ -1736,7 +1809,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  font-size: 9.5px;
+  font-size: var(--panel-fs);
   color: #c3c9da;
 }
 
