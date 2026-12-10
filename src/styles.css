@@ -1534,35 +1534,47 @@ button {
 
 .cons-pips {
   display: grid;
-  grid-template-rows: repeat(6, 1fr);
-  gap: 1px;
+  grid-template-rows: repeat(6, 3px);
+  gap: 3px;
+  align-content: center;
   height: 34px;
 }
 
 .cons-pips i {
+  width: 3px;
+  height: 3px;
   border-radius: 2px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(140, 175, 235, 0.3);
 }
 
 .cons-pips i.on {
-  background: linear-gradient(180deg, #ffe6ac, #dfa93c);
-  box-shadow: 0 0 4px rgba(240, 196, 106, 0.45);
+  background: rgba(198, 221, 255, 0.88);
 }
+
+.cons-pips i:nth-child(1) { margin-left: 0; }
+.cons-pips i:nth-child(2) { margin-left: 2px; }
+.cons-pips i:nth-child(3) { margin-left: 3px; }
+.cons-pips i:nth-child(4) { margin-left: 3px; }
+.cons-pips i:nth-child(5) { margin-left: 2px; }
+.cons-pips i:nth-child(6) { margin-left: 0; }
 
 .refine-pips {
   display: grid;
-  grid-template-rows: repeat(5, 1fr);
-  gap: 1px;
-  height: 28px;
+  grid-template-rows: repeat(5, 3px);
+  gap: 3px;
+  align-content: center;
+  height: 30px;
 }
 
 .refine-pips i {
-  border-radius: 1px;
-  background: rgba(255, 255, 255, 0.16);
+  width: 3px;
+  height: 3px;
+  border-radius: 2px;
+  background: rgba(140, 175, 235, 0.3);
 }
 
 .refine-pips i.on {
-  background: linear-gradient(180deg, #ffe6ac, #dfa93c);
+  background: rgba(198, 221, 255, 0.88);
 }
 
 .wicon {
